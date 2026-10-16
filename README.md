@@ -69,6 +69,7 @@ lumen                              # reopen your last light, or discover
 lumen --host 192.168.1.42          # target a specific light
 lumen --host hue.local --driver hue  # target a light through a specific driver
 lumen --name "Reading Lamp"        # name a light (shown instead of its address)
+lumen --host 192.168.1.42 --temp 3400 --brightness 70  # set both, turn on, and exit
 ```
 
 Lights show their friendly device name when the driver can read one. WiZ firmware that keeps names cloud-side can be named locally instead — the `--name` label is saved per light and shown from then on.

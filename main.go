@@ -27,6 +27,8 @@ func main() {
 	host := flag.String("host", "", "light address; discovers lights when omitted")
 	driverName := flag.String("driver", "wiz", "driver used with --host")
 	name := flag.String("name", "", "display name for the light; stored locally and on WiZ bulbs that accept names")
+	temp := flag.Int("temp", 0, "set white temperature in kelvin, turn the light on, and exit without opening the UI")
+	brightness := flag.Int("brightness", 0, "set brightness percent, turn the light on, and exit without opening the UI")
 	flag.Parse()
 
 	labels := config.LoadNames()
@@ -47,6 +49,27 @@ func main() {
 		if err := config.SaveName(selected.Driver(), selected.Address(), *name); err != nil {
 			fmt.Fprintln(os.Stderr, "lumen: could not save name:", err)
 		}
+	}
+
+	if *temp != 0 || *brightness != 0 {
+		if *brightness != 0 {
+			if err := selected.SetBrightness(*brightness); err != nil {
+				fatal(err)
+			}
+		}
+		if *temp != 0 {
+			if err := selected.SetTemp(*temp); err != nil {
+				fatal(err)
+			}
+		}
+		if err := selected.SetPower(true); err != nil {
+			fatal(err)
+		}
+		// Read back so the printed values reflect driver clamping.
+		if state, err := selected.State(); err == nil {
+			fmt.Printf("%s: %d K, %d%% brightness\n", selected.Label(), state.Temp, state.Brightness)
+		}
+		return
 	}
 
 	if err := config.SaveLast(config.LastLight{
