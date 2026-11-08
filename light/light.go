@@ -1,5 +1,5 @@
 // Package light defines the small interface every supported light and
-// protocol implements. Study Light's UI only talks to these interfaces, so
+// protocol implements. lumen's UI only talks to these interfaces, so
 // adding support for a new brand or protocol means writing one driver — the
 // terminal UI, discovery picking, switching, and persistence all keep working.
 package light

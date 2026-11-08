@@ -110,9 +110,14 @@ func write(f file) error {
 }
 
 func path() string {
+	return filepath.Join(Dir(), "config.json")
+}
+
+// Dir returns lumen's per-user configuration directory.
+func Dir() string {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		base = "."
 	}
-	return filepath.Join(base, "lumen", "config.json")
+	return filepath.Join(base, "lumen")
 }

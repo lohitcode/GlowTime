@@ -8,3 +8,7 @@
 
 # Local agent/session tooling
 .zcode/
+
+# Local secrets (JEV credentials live in the user config dir, never here)
+.env
+.env.local

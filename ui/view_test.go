@@ -146,7 +146,7 @@ func TestSyncBarsSetsTargetsFromState(t *testing.T) {
 }
 
 // TestSyncBarsIsIdempotent keeps the 2-second refresh from restarting the
-// spring animation when the value has not changed.
+// slider glide when the value has not changed.
 func TestSyncBarsIsIdempotent(t *testing.T) {
 	ranges := light.Ranges{Brightness: light.Range{Min: 10, Max: 100}, Temp: light.Range{Min: 2700, Max: 6500}}
 	m := model{
