@@ -1,97 +1,51 @@
+<div align="center">
+
 # lumen
 
+**Natural language in. Typed decisions out. Local light control.**
+
 [![Go Reference](https://pkg.go.dev/badge/github.com/lohitcode/lumen.svg)](https://pkg.go.dev/github.com/lohitcode/lumen)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)
+![License MIT](https://img.shields.io/badge/license-MIT-yellow)
+![Local first](https://img.shields.io/badge/local--first-7FD962)
+![Brain Jev](https://img.shields.io/badge/brain-Jev%20%2F%20TypeSafe-8BD5FF)
 
-A keyboard-driven terminal UI for your smart lights — local by default, one static binary, and no account for normal control. Normal control never leaves your LAN; the optional comment mode asks TypeSafe's Jev model for a typed mood decision.
+A terminal smart-light console for humans and agents: a local Go control layer,
+a typed Jev brain for intent, and a WiZ driver that never leaves your LAN.
 
-Ships with a **WiZ driver** out of the box, but the light interface is small and generic: if your lamp speaks some other protocol (Hue, TP-Link Kasa, ESPHome, MQTT, …), you can add it with one short driver and the whole UI — discovery, switching, live state, persistence — just works.
+</div>
 
-```
-  LUMEN  Study Lamp
+---
 
-  ● ON  45% • 4900 K
+## At a glance
 
-  ╭──────────────────────────────────────────────────────────╮
-  │                                                          │
-  │  CONTROLS                                                │
-  │                                                          │
-  │  ›  Brightness      ████████░░░░░░░░░░░░░░░░░       45%  │
-  │                                                          │
-  │     Temperature     ██████████████░░░░░░░░░░░     4900 K │
-  │                                                          │
-  ╰──────────────────────────────────────────────────────────╯
+| Area | Detail |
+|---|---|
+| **Brain** | TypeSafe Jev / System One — typed decisions, no prose |
+| **Control** | One Go binary: TUI, comment mode, exact flags, driver registry |
+| **Device** | WiZ over local UDP `:38899`; more drivers next |
+| **AI-native** | Natural language is a first-class input; hardware control stays deterministic |
+| **Output** | Color card in a terminal; plain one-line summary when piped |
+| **Privacy** | Local by default; only comment mode talks to the brain |
+| **Status** | Early, WiZ-first, local-first |
+| **License** | MIT |
 
-  ● live
+> **AI at the edge of intent. Deterministic code at the edge of hardware.**
 
-  ↑↓ select  ←→ adjust  o power  s lights  q quit
-```
+> **Requirements:** Go 1.26+ to build · a WiZ bulb on the same LAN · a Jev key only for comment mode.
 
-## Features
+---
 
-- **Automatic discovery** — finds lights on your network via broadcast; no configuration needed
-- **Real names** — shows each light's friendly device name, not its IP
-- **Live state** — power, brightness, and white temperature refresh every two seconds
-- **Silky sliders** — custom fixed-width bars animated with frame-rate-independent smoothing at 60 fps
-- **Multi-light switching** — press `s` to re-scan and jump between lights instantly
-- **Inline aliases** — rename any light right in the switcher; names persist per light
-- **Remembers you** — reopens the light you used last time automatically
-- **Natural-language moods** — `lumen --comment` asks TypeSafe's Jev for a typed power/brightness/temperature decision; no LLM is involved
-- **Driver architecture** — a small Go interface per protocol; the UI never talks to hardware directly
-- **Local by default** — normal control stays on your LAN; only comment mode sends your request and current light state to TypeSafe's Jev API
-- **Single binary** — pure Go, no runtime dependencies
+## Two ways to drive
 
-## Requirements
+| TUI | Comment mode |
+|---|---|
+| `lumen` | `lumen --comment` |
+| Live sliders, 2 s state refresh, light switcher, inline aliases | Type a mood, Jev turns it into a typed decision, lumen applies it |
+| Best for hands-on control | Best for “I’m eating”, “too dark”, “going to sleep” |
+| Fully local | Sends intent + light context to Jev |
 
-- [Go](https://go.dev/dl/) 1.26+ (only to install/build)
-- At least one supported light on the same network as your computer
-- For the built-in WiZ driver: local communication enabled in the WiZ mobile app — **Settings → Security settings → Allow local communication** (on newer firmware, set local control to **"All controls"**)
-- For comment mode only: a TypeSafe Jev API key (see [Natural-language moods](#natural-language-moods-with-jev))
-
-## Install
-
-```sh
-go install github.com/lohitcode/lumen@latest
-```
-
-Make sure `$(go env GOPATH)/bin` is in your `PATH`.
-
-Or build from source:
-
-```sh
-git clone https://github.com/lohitcode/lumen
-cd lumen
-go install .
-```
-
-## Usage
-
-```sh
-lumen                              # reopen your last light, or discover
-lumen --host 192.168.1.42          # target a specific light
-lumen --name "Reading Lamp"        # name a light (shown instead of its address)
-lumen --host 192.168.1.42 --temp 3400 --brightness 70  # set both, turn on, and exit
-lumen --comment                    # describe a mood; Jev applies it and exits
-lumen comment "I'm eating dinner"  # one-shot comment, no prompt
-```
-
-Lights show their friendly device name when the driver can read one. WiZ firmware that keeps names cloud-side can be named locally instead — the `--name` label is saved per light and shown from then on.
-
-| Key | Action |
-| --- | --- |
-| `o` / `space` | Toggle power |
-| `↑` `↓` / `k` `j` | Select brightness or temperature |
-| `←` `→` / `h` `l` | Adjust the selected value (±2% brightness, ±100 K) |
-| `s` | Scan the network and switch to another light |
-| `n` (in switcher) | Rename the highlighted light inline |
-| `q` / `esc` / `ctrl+c` | Quit |
-
-### Natural-language moods with Jev
-
-`lumen --comment` (or `lumen comment`) reads one request, asks TypeSafe's
-[Jev](https://typesafe.ai) System One model for a typed decision, applies it,
-and exits. It is a two-step flow: run the command, press Enter, then type the
-request and press Enter again.
+### Comment mode
 
 ```text
 $ lumen --comment
@@ -114,64 +68,441 @@ $ lumen --comment
   jev-1.14.0
   confidence  power 62%
               brightness 73%  ·  temperature 62%
-
-$ lumen comment "I'm studying and the light is too dark"
 ```
 
-Jev answers four declared questions: activity, power (`on`, `off`, `leave`),
-brightness, and warmth. It cannot return free-form prose; every answer is a
-choice name or a score constrained by the schema. lumen maps the scores onto
-the light's hardware ranges deterministically. There is no LLM in this path.
-The local time context (timezone, day of week, and time of day) travels with
-the request, so the same prompt can produce warmer, dimmer light late at night
-and brighter, cooler light during the day. Comment mode cannot be combined with
-`--temp` or `--brightness`. It is a
-mood-level decision, not a precise numeric command; use the numeric flags when
-you need exact values. When passing a one-shot request, put flags before the
-text, for example `lumen comment --host 192.168.1.42 "..."`.
+The mood is the bright headline. Labels, the quoted request, previous values,
+and the confidence footer are muted. Brightness and temperature have their own
+meters; power is green when on and dim when off.
 
-Only the text you type, the light's current power/brightness/temperature, its
-hardware ranges, and the local time context (timezone, day of week, and time of
-day) are sent to `https://api.typesafe.ai/v1/systemone`. The light's name and IP
-are not sent. Everything else stays on your machine.
+### TUI
 
-Credentials are read from the environment first, then from
-`~/.config/lumen/jev.env`:
+```text
+  LUMEN  Study Lamp
+
+  ● ON  45% • 4900 K
+
+  ╭──────────────────────────────────────────────────────────╮
+  │                                                          │
+  │  CONTROLS                                                │
+  │                                                          │
+  │  ›  Brightness      ████████░░░░░░░░░░░░░░░░░       45%  │
+  │                                                          │
+  │     Temperature     ██████████████░░░░░░░░░░░     4900 K │
+  │                                                          │
+  ╰──────────────────────────────────────────────────────────╯
+
+  ● live
+
+  ↑↓ select  ←→ adjust  o power  s lights  q quit
+```
+
+| Key | Action |
+|---|---|
+| `o` / `space` | Toggle power |
+| `↑` `↓` / `k` `j` | Select brightness or temperature |
+| `←` `→` / `h` `l` | Adjust (±2% brightness, ±100 K) |
+| `s` | Rescan and switch lights |
+| `n` (in switcher) | Rename the highlighted light inline |
+| `q` / `esc` / `ctrl+c` | Quit |
+
+The last light and per-light aliases are stored in the user config directory.
+The next `lumen` reopens that light automatically and falls back to discovery
+if it is unreachable.
+
+---
+
+## Feature grid
+
+| Feature | What it does |
+|---|---|
+| **Automatic discovery** | Broadcasts `getPilot` on the LAN; no configuration |
+| **Real names** | Reads the WiZ friendly name; local aliases override it |
+| **Live state** | Power, brightness, and white temperature refresh every 2 s |
+| **Smooth sliders** | Frame-rate-independent 60 fps animation with fixed-width layout |
+| **Multi-light** | Press `s` to rescan and switch instantly |
+| **Inline aliases** | Rename in the switcher; names persist per light |
+| **Remembers you** | Reopens the last light on the next launch |
+| **Natural language** | Jev-powered mood mode with a typed result card |
+| **Driver architecture** | One small interface per protocol; no per-device UI logic |
+| **Local by default** | No cloud contact unless you use comment mode |
+
+---
+
+## Architecture
+
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│ 1  INTENT      prompt · exact flags · TUI keys · agent skill         │
+├──────────────────────────────────────────────────────────────────────┤
+│ 2  BRAIN       Jev / TypeSafe System One   (hosted, typed answers)   │
+│                activity · power · brightness · warmth                │
+├──────────────────────────────────────────────────────────────────────┤
+│ 3  JEV         internal/jev  ·  internal/mood                        │
+│                typed HTTP client · schema · deterministic mapping    │
+├──────────────────────────────────────────────────────────────────────┤
+│ 4  CONTROL     light · wiz · config · ui · main · output             │
+│                registry · clamping · persistence · card / TUI        │
+├──────────────────────────────────────────────────────────────────────┤
+│ 5  DEVICE      WiZ UDP :38899                                        │
+│                future: Hue · Kasa · ESPHome · MQTT                   │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+```mermaid
+flowchart TB
+    subgraph intentLayer["1 · Intent"]
+        NL["natural language<br/>lumen --comment"]
+        EXACT["exact control<br/>--temp / --brightness"]
+        KEYS["TUI keys<br/>switcher · rename"]
+    end
+
+    subgraph brainLayer["2 · Brain — hosted"]
+        JEV["Jev / TypeSafe<br/>System One"]
+    end
+
+    subgraph jevLayer["3 · Jev layer — local Go"]
+        SCHEMA["typed schema<br/>+ deterministic map"]
+    end
+
+    subgraph controlLayer["4 · Control — local Go"]
+        REG["driver registry"]
+        CONF["config<br/>last light · aliases"]
+        OUT["output<br/>card / plain line"]
+    end
+
+    subgraph deviceLayer["5 · Device — LAN"]
+        WIZ["WiZ UDP :38899"]
+        FUT["future drivers"]
+    end
+
+    NL --> SCHEMA
+    EXACT --> REG
+    KEYS --> REG
+    SCHEMA -->|state + questions| JEV
+    JEV -->|choice / score| SCHEMA
+    SCHEMA --> REG
+    CONF --> REG
+    REG --> WIZ
+    REG --> FUT
+    REG --> OUT
+```
+
+Only the brain is remote. Intent capture, schema mapping, clamping, drivers,
+config, TUI, and output all run locally.
+
+---
+
+## Request lifecycle — comment mode
+
+Exact `--temp` / `--brightness` calls bypass the brain and go straight to the
+control layer. The sequence below is the natural-language path.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as You / agent
+    participant C as lumen control
+    participant W as WiZ bulb
+    participant J as Jev brain
+
+    U->>C: lumen --comment
+    C->>W: getPilot
+    W-->>C: power · brightness · temperature
+    C-->>U: prompt
+    U->>C: intent text
+    C->>J: intent + state + ranges + time
+    J-->>C: typed answers (choice / score)
+    C->>C: clamp + map to hardware
+    C->>W: registration + setPilot
+    W-->>C: success
+    C-->>U: card (TTY) or plain line (pipe)
+```
+
+### 1 · Intent
+
+The user (or agent) provides one of:
+
+- `lumen --comment` → prompt, then free text
+- `lumen comment "..."` → one-shot text
+- `lumen --temp 3400 --brightness 70` → exact values, no brain
+- TUI keys → live, local control
+
+### 2 · Brain — Jev / TypeSafe
+
+Jev receives the request plus structured context and answers four questions.
+It cannot write prose, call tools, or emit a WiZ command.
+
+| Question | Jev type | Allowed answer | Applied to |
+|---|---|---|---|
+| `activity` | `choice` | focus · reading · eating · relaxing · sleep · movie · morning · other | card headline |
+| `power` | `choice` | on · off · leave | `SetPower` |
+| `brightness` | `score` 0–4 | e.g. `2.96` | linear map → driver brightness range |
+| `warmth` | `score` 0–4 | e.g. `2.35` | linear map → driver temperature range |
+
+Scores may be fractional. The Jev layer clamps the result to the driver’s
+hardware ranges. Default model: `jev-1.14.0`; override with `JEV_MODEL`.
+
+### 3 · Jev layer
+
+| File | Responsibility |
+|---|---|
+| `internal/jev` | Small typed HTTP client: retries, timeout, Bearer auth, response decoding |
+| `internal/mood` | Builds the four questions, validates answer types, maps scores to values, applies power semantics |
+
+The request sent to Jev looks like this (abridged):
+
+```json
+{
+  "model": "jev-1.14.0",
+  "state": {
+    "request": "I'm studying and the light is too dark",
+    "local_time": "2026-11-08T21:15:00+05:30",
+    "day_of_week": "Sunday",
+    "time_of_day": "night",
+    "timezone": "IST",
+    "current": { "on": true, "brightness_percent": 30, "temp_k": 4000 },
+    "hardware_ranges": { "brightness_percent": [1, 100], "temp_k": [2700, 6500] }
+  },
+  "questions": {
+    "power": { "type": "choice", "criteria": { "on": "turn on", "off": "turn off", "leave": "unchanged" } },
+    "activity": { "type": "choice", "criteria": { "focus": "deep work", "sleep": "sleep", "other": "custom" } },
+    "brightness": { "type": "score", "criteria": ["very dim", "dim", "comfortable", "bright", "maximum"] },
+    "warmth": { "type": "score", "criteria": ["very warm", "warm", "neutral", "cool", "daylight"] }
+  }
+}
+```
+
+The reply is always typed:
+
+```json
+{
+  "model": "jev-1.14.0",
+  "answers": {
+    "power": { "type": "choice", "choice": "on", "confidence": 1.0 },
+    "activity": { "type": "choice", "choice": "focus", "confidence": 1.0 },
+    "brightness": { "type": "score", "score": 2.96, "confidence": 0.89 },
+    "warmth": { "type": "score", "score": 2.35, "confidence": 0.63 }
+  }
+}
+```
+
+### 4 · Control layer
+
+| Responsibility | Where |
+|---|---|
+| Driver registry + `Light` / `Driver` interfaces | `light/` |
+| WiZ discovery, state, writes, registration | `wiz/` |
+| Last light + aliases | `config/config.go` |
+| Jev credential loading | `config/env.go` |
+| TUI, switcher, sliders | `ui/` |
+| Comment result card / plain output | `output.go` |
+
+Control is deliberately deterministic: the model chooses an activity, a power
+state, and two scores; Go does the arithmetic and calls the driver.
+
+### 5 · Device layer
+
+| Operation | WiZ call | Notes |
+|---|---|---|
+| Discover | broadcast `getPilot` | UDP `:38899`, dedupe by IP |
+| Read state | `getPilot` | power, dimming, white temperature |
+| Read name | `getSystemConfig` | friendly name, falls back to address |
+| Handshake | `registration` | required before writes |
+| Write | `setPilot` | falls back to legacy `setState` |
+
+---
+
+## Tools
+
+| Tool | Layer | Role |
+|---|---|---|
+| **Go 1.26** | Control | One Go binary; `net/http`, UDP, TUI |
+| **Jev / TypeSafe System One** | Brain | Typed activity/power/brightness/warmth decisions |
+| **WiZ UDP JSON** | Device | Local discovery and control on `:38899` |
+| **Bubble Tea** | UI | TUI event loop, refresh, switcher |
+| **Lip Gloss** | Output | Colors, borders, meters, result card |
+| **Bubbles textinput** | UI | Inline light renaming |
+| **`net/http` + `httptest`** | Jev | Small client with no SDK dependency; fake-server tests |
+| **Go test / vet / race / gofmt** | Quality | Repeatable local gates |
+| **OpenCode skill** | Agents | [`.opencode/skills/lumen/SKILL.md`](.opencode/skills/lumen/SKILL.md) playbook |
+
+---
+
+## Quick start
+
+### 1 · Install
+
+```sh
+go install github.com/lohitcode/lumen@latest
+```
+
+Or from source:
+
+```sh
+git clone https://github.com/lohitcode/lumen
+cd lumen
+go install .
+```
+
+Make sure `$(go env GOPATH)/bin` is in `PATH`.
+
+### 2 · Point at a light
+
+```sh
+lumen                              # last light or discovery
+lumen --host 192.168.1.42          # specific light
+lumen --name "Reading Lamp"        # local alias
+```
+
+WiZ bulbs need local communication enabled in the vendor app:
+**Settings → Security settings → Allow local communication**. On newer
+firmware, choose **All controls**.
+
+### 3 · Drive it
+
+```sh
+lumen                                                   # TUI
+lumen --host 192.168.1.42 --temp 3400 --brightness 70   # exact, exit
+lumen --comment                                         # mood prompt
+lumen comment "I'm eating dinner"                       # one-shot mood
+lumen comment "I'm studying and the light is too dark"
+```
+
+When using one-shot text, put flags before the request:
+`lumen comment --host 192.168.1.42 "..."`.
+
+Comment mode needs a Jev key; see [Credentials](#credentials).
+
+---
+
+## Credentials
+
+Comment mode needs a TypeSafe Jev API key. Normal TUI and exact control do not.
 
 ```sh
 mkdir -p ~/.config/lumen
-cat > ~/.config/lumen/jev.env <<'EOF'
-JEV_API_KEY=your-key
-JEV_MODEL=jev-1.14.0
-JEV_BASE_URL=https://api.typesafe.ai/v1/systemone
-EOF
+$EDITOR ~/.config/lumen/jev.env
 chmod 600 ~/.config/lumen/jev.env
 ```
 
-`JEV_MODEL` and `JEV_BASE_URL` are optional and default to the values above.
-Environment variables (`JEV_API_KEY`, `JEV_MODEL`, `JEV_BASE_URL`, or
-`TYPESAFE_API_KEY`) override the file. If Jev is unsure about an applied value,
-the card marks it in amber and adds a small `~ ... uncertain` note. In a
-terminal the result is the color card above; when stdout is piped it prints a
-single plain line instead, so scripting stays easy. The prompt and progress
-message go to stderr. A successful comment also becomes the last light, just
-like opening the UI.
+```dotenv
+JEV_API_KEY=replace-me
+JEV_MODEL=jev-1.14.0
+JEV_BASE_URL=https://api.typesafe.ai/v1/systemone
+```
 
-### Session persistence
+Environment variables override the file:
 
-The light you open is saved to your user config directory (`~/Library/Application Support/lumen/config.json` on macOS, `~/.config/lumen/config.json` on Linux) and reopened automatically next launch. If that light is unreachable, lumen falls back to discovery. Switching lights with `s` updates the saved choice.
+```sh
+export JEV_API_KEY=...
+export JEV_MODEL=jev-1.14.0
+export JEV_BASE_URL=https://api.typesafe.ai/v1/systemone
+```
 
-## Supporting your own lights
+`TYPESAFE_API_KEY` is accepted as a key alias.
 
-Everything above is hardware-agnostic. A driver is two small types: a `Light` (one lamp) and a `Driver` (how to find and reconnect to lamps). See `light/light.go` for the full definitions and `wiz/` for a complete, compact implementation.
+> **No keys in this repository.**
+> `.env` and `.env.local` are ignored. The credential file lives outside the
+> repo at `~/.config/lumen/jev.env` with mode `0600`. Session state is separate:
+> `~/Library/Application Support/lumen/config.json` on macOS,
+> `~/.config/lumen/config.json` on Linux.
+
+---
+
+## Privacy boundary
+
+| Data | Normal TUI / exact flags | Comment mode |
+|---|---|---|
+| Prompt text | never sent | sent to Jev |
+| Current power / brightness / temperature | LAN only | sent to Jev |
+| Hardware ranges | LAN only | sent to Jev |
+| Local time, day, time of day, timezone | never sent | sent to Jev |
+| Light name / IP | LAN only | **not sent** |
+| WiZ commands | LAN | LAN |
+| Telemetry | none | none |
+
+Comment mode needs outbound HTTPS to `api.typesafe.ai`. Everything else stays
+on your network.
+
+> **Prompt injection is bounded.**
+> Jev has no tools. It can only choose one of three power states, one of eight
+> activities, and two scores on fixed scales. The worst case is a suboptimal
+> light setting inside the driver’s clamped ranges.
+
+---
+
+## AI-native workflows
+
+| Human | Script / agent |
+|---|---|
+| `lumen --comment` then type | `echo "I'm studying" \| lumen comment --host 192.168.1.42` |
+| `lumen comment "I'm going to sleep"` | `lumen --temp 3400 --brightness 70` for exact values |
+| TUI for live control | Read plain stdout; diagnostics go to stderr |
+
+### Output contract
+
+| Context | stdout | stderr |
+|---|---|---|
+| TTY, prompt mode | color result card | `▍ Describe the lighting…` + `lumen: asking Jev…` |
+| TTY, inline text | color result card | `lumen: asking Jev…` |
+| Piped / redirected | `Study Lamp: 52% brightness, 4087 K` or `Study Lamp: off` | `lumen: asking Jev…` |
+| Error | — | `lumen: ...`, exit `1` |
+
+Agents should use exact flags when a numeric value is specified, and comment
+mode when the user describes a mood or activity. The agent playbook lives at
+[`.opencode/skills/lumen/SKILL.md`](.opencode/skills/lumen/SKILL.md).
+
+### Why this is AI-native, not AI-dependent
+
+| Typical smart-light CLI | lumen |
+|---|---|
+| Only flags and keybindings | Natural language + flags + TUI |
+| A model writes prose | Jev returns typed choices and scores |
+| A model can do anything | The model can only answer the declared schema |
+| Cloud in the control path | Cloud only at the intent edge |
+| Human-only | Human, script, and agent workflows |
+
+---
+
+## Project map
+
+```text
+.
+├── main.go                  flags, comment prompt, light selection, entry point
+├── output.go                result card, styled prompt, plain fallback
+├── output_test.go
+├── main_test.go
+├── internal/
+│   ├── jev/                 typed TypeSafe System One HTTP client
+│   └── mood/                decision schema, validation, deterministic mapping
+├── light/                   Light + Driver interfaces, registry, discovery
+├── wiz/                     WiZ UDP driver, registration, state, writes
+├── config/
+│   ├── config.go            last light + aliases
+│   └── env.go               JEV_* credential loading
+├── ui/                      Bubble Tea model + Lip Gloss views
+├── .opencode/skills/lumen/  agent playbook
+└── README.md
+```
+
+Tests live beside their packages as `*_test.go`.
+
+---
+
+## Add a driver
+
+A driver is one `Light` implementation plus one `Driver` implementation.
+Everything else — discovery, the `s` switcher, aliases, last-light reconnect,
+comment mode, and the result card — works unchanged. See
+[`light/light.go`](light/light.go) for the documented interfaces.
 
 ```go
 type Light interface {
-    Driver() string              // protocol name, e.g. "wiz"
-    Address() string             // reachable address (IP, host, …)
-    Label() string               // shown in pickers and the status bar
-    Ranges() Ranges              // hardware limits for brightness/temperature
-    State() (State, error)       // current power, brightness, temperature
+    Driver() string
+    Address() string
+    Label() string
+    Ranges() Ranges
+    State() (State, error)
     SetPower(on bool) error
     SetBrightness(percent int) error
     SetTemp(kelvin int) error
@@ -184,44 +515,76 @@ type Driver interface {
 }
 ```
 
-To add a driver:
-
-1. Create a package (e.g. `hue/`) that implements both interfaces.
+1. Create a package (for example `hue/`) implementing both interfaces.
 2. Register it: `func init() { light.Register(Driver{}) }`.
-3. Blank-import it in `main.go` next to the WiZ driver.
+3. Blank-import it in `main.go` beside the WiZ driver.
 
-That's it — discovery, the `s` switcher, last-light persistence, and the dashboard all pick it up automatically. Drivers clamp values to their own hardware ranges, so the UI needs no per-device knowledge.
+Drivers clamp to their own hardware ranges; the UI and comment mode need no
+per-device knowledge. [`wiz/`](wiz/) is the complete reference implementation.
 
-## How the WiZ driver works
+---
 
-WiZ lights listen on UDP port 38899 for small JSON commands. The driver broadcasts `getPilot` to discover bulbs, reads state with `getPilot`, reads each bulb's friendly name with `getSystemConfig`, writes changes with `setPilot` (falling back to the legacy `setState` on older firmware), and performs the `registration` handshake before writes. Everything stays on your LAN.
+## Quality gates
 
-## Project layout
+| Gate | Command |
+|---|---|
+| Build | `go build ./...` |
+| Tests | `go test ./...` |
+| Race detector | `go test -race ./...` |
+| Vet | `go vet ./...` |
+| Format | `gofmt -l .` |
+| Module hygiene | `go mod tidy -diff` |
 
-```
-main.go             entry point: flags, comment prompt, last-light reconnect, discovery picker
-light/light.go      the generic Light and Driver interfaces + driver registry
-config/config.go    session persistence (last light) in your user config dir
-config/env.go       JEV_* loading for comment mode
-internal/jev/       typed TypeSafe System One client
-internal/mood/      natural-language request → typed decision → hardware values
-ui/tui.go           Bubble Tea model: keys, refresh loop, light switcher
-ui/view.go          Lipgloss rendering: dashboard, picker, sliders, colors
-wiz/                built-in WiZ driver (client, discovery, registration, light)
-```
+The Jev client is tested with `httptest`; mood mapping and card rendering are
+deterministic; config parsing has standalone tests. WiZ behavior is currently
+verified against hardware rather than a test suite.
+
+---
 
 ## Troubleshooting
 
-- **No lights found** — confirm your computer and the light are on the same network and that local control is enabled in the vendor app. Some routers isolate wireless clients from each other (AP isolation); disable it.
-- **WiZ commands are rejected** — newer WiZ firmware set to "Only verified controls" blocks unsigned local commands; switch local control to "All controls" in the WiZ app.
-- **Discovery is slow or flaky** — check that your firewall allows outbound UDP on your local network (the WiZ protocol uses port 38899).
-- **`JEV_API_KEY is not set`** — add the key to `~/.config/lumen/jev.env` or export it. Comment mode needs outbound HTTPS to `api.typesafe.ai`; normal TUI control does not.
-- **`jev: http 401`** — the key is invalid or expired. Rotate it in the TypeSafe console and update `jev.env`.
-- **Comment mode cannot reach Jev** — Jev is a hosted API. Use `--temp` / `--brightness` for fully local, non-interactive control.
+| Symptom | Fix |
+|---|---|
+| **No lights found** | Confirm same subnet; disable router AP isolation; check local control in the vendor app |
+| **WiZ commands rejected** | Set local control to **All controls** in the WiZ app |
+| **Discovery flaky** | Allow outbound UDP `38899` through the firewall |
+| **`JEV_API_KEY is not set`** | Add it to `~/.config/lumen/jev.env` or export it |
+| **`jev: http 401`** | Key invalid or expired; rotate it |
+| **Comment mode cannot reach Jev** | Jev is hosted; use `--temp` / `--brightness` for fully local control |
+| **No TTY** | Pipe the request into `lumen comment`, or use exact flags |
+| **No card when piped** | Expected: piped output is a plain line for scripts |
+
+---
+
+## Roadmap
+
+- [x] WiZ discovery, state, writes, and TUI
+- [x] Typed Jev comment mode with a visual result card
+- [x] Agent skill and machine-friendly piped output
+- [ ] Hue, Kasa, ESPHome, and MQTT drivers
+- [ ] Color, RGB, and scene support
+- [ ] Multi-light intent routing
+- [ ] Release binaries and CI
+
+---
 
 ## Contributing
 
-Issues and pull requests are welcome — new drivers for other protocols are especially appreciated. Keep it small, local, and dependency-light; that's the spirit of the project.
+Issues and pull requests are welcome. New drivers are the most valuable
+contribution. Keep the project small, local-first, and dependency-light.
+
+Before opening a PR:
+
+```sh
+go test ./...
+go test -race ./...
+go vet ./...
+gofmt -l .
+go mod tidy -diff
+```
+
+Never commit credentials. Use `~/.config/lumen/jev.env` or environment
+variables; `.env` and `.env.local` are ignored.
 
 ## License
 
