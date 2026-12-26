@@ -1,6 +1,6 @@
 # Compiled binaries
 /lumen
-/lumen
+/.blood/
 *.exe
 
 # OS artifacts

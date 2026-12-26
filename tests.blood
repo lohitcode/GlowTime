@@ -1,0 +1,60 @@
+namespace lumen
+
+test "parse subcommand and exact flags" {
+    let args = parse(["comment", "--host=example", "reading", "now"])
+    assert args.comment && args.host == "example" && args.request == "reading now"
+    assert !parse(["--comment", "--temp", "3100"]).error.is_empty()
+    assert !parse(["--brightness", "no"]).error.is_empty()
+    assert parse(["-brightness", "-8"]).brightness == 1
+    assert parse(["--temp=8000"]).temp == 6500
+}
+
+test "old config aliases migrate without replacing existing names" {
+    let cfg = settings(".", r#"{"last_light":{"driver":"wiz","address":"a","name":"Desk"},"names":{"wiz/b":"B"}}"#)
+    assert cfg.last == "a"
+    assert (cfg.names.get("wiz/a") ?? "") == "Desk"
+    assert (cfg.names.get("wiz/b") ?? "") == "B"
+}
+
+test "WiZ responses, color mode and legacy firmware" {
+    let lamp = pilot(r#"{"result":{"state":true,"dimming":42}}"#) ?? Lamp {}
+    assert lamp.on && lamp.brightness == 42 && lamp.temp == 0
+    assert legacy(r#"{"error":{"code":-32602}}"#)
+    assert !accepted(r#"{"result":{"success":false}}"#)
+    assert accepted(r#"{"result":{"success":true}}"#)
+    assert !accepted("bad")
+}
+
+test "score bounds and local context" {
+    assert scale(-0.2, 1, 100) == 1
+    assert scale(2.0, 1, 100) == 51
+    assert scale(4.5, 2700, 6500) == 6500
+    assert period(4) == "late night" && period(5) == "early morning"
+    assert period(9) == "morning" && period(12) == "afternoon"
+    assert period(17) == "evening" && period(21) == "night"
+}
+
+test "reject bad decisions; off does not require scores" {
+    assert decision("{}").is_none()
+    assert decision(r#"{"answers":{"power":{"choice":"bad"}}}"#).is_none()
+    assert decision(r#"{"answers":{"power":{"choice":"on"}}}"#).is_none()
+    assert decision(r#"{"answers":{"power":{"choice":"off"}}}"#).is_some()
+    let d = decision(r#"{"answers":{"power":{"choice":"leave"},"brightness":{"score":2},"warmth":{"score":1.5}}}"#)
+    assert d.is_some()
+    if d is .Some(v) {
+        assert summary("Desk", Lamp {}, v) == "Desk: 51% brightness, 4125 K (power unchanged, light is off)"
+    }
+}
+
+test "dashboard shows controls and hides them in the switcher" {
+    let state = Console { name: "Desk", cfg: Settings { dir: ".", last: "localhost" }, lamp: Lamp { brightness: 78, temp: 4400 } }
+    let app = tui.TestApp.new<Msg>(80, 24)
+    app.draw { mut v => draw(state, mut v) }
+    assert app.text().contains("78%")
+    assert app.text().contains("4400 K")
+    assert app.text().contains("Focus")
+    state.lights.push("localhost")
+    app.draw { mut v => draw(state, mut v) }
+    assert app.text().contains("Switch light")
+    assert !app.text().contains("Focus")
+}

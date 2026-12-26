@@ -1,0 +1,189 @@
+namespace lumen
+
+@derive(Copy)
+enum Msg { Power, Less, More, Focus, Read, Relax, Switch, Quit }
+
+struct Console {
+    cfg: Settings
+    name: str
+    lamp: Lamp
+    next: u64 = 0
+    temp: bool = false
+    status: str = "Connected"
+    searching: bool = false
+    shown_brightness: i64 = -1
+    shown_temp: i64 = -1
+    lights: Vec<str> = []
+    cursor: u64 = 0
+    editing: bool = false
+    alias: str = ""
+}
+
+fn refresh(mut s: Console) needs { Mac } {
+    if s.searching {
+        s.lights = discover()
+        s.searching = false
+        s.status = if s.lights.is_empty() { "No lights found" } else { "Select a light" }
+        s.next = Mac.now() + 2500
+        return
+    }
+    if !s.lights.is_empty() { return }
+    if Mac.now() < s.next { return }
+    if read_lamp(s.cfg.last) is .Some(lamp) {
+        s.lamp = lamp
+        s.status = "Connected"
+    } else { s.status = "Offline · retrying" }
+    s.next = Mac.now() + 2000
+}
+
+fn glide(shown: i64, target: i64) -> i64 {
+    if shown < 0 || (shown-target < 2 && target-shown < 2) { target }
+    else { shown + (target-shown)/2 }
+}
+
+fn frame(mut s: Console, mut v: tui.View<Msg>) needs { Mac } {
+    if !s.searching || s.next <= Mac.now() { refresh(mut s) }
+    s.shown_brightness = glide(s.shown_brightness, std.num.clamp(s.lamp.brightness, 0, 100)*10)
+    s.shown_temp = glide(s.shown_temp, (std.num.clamp(s.lamp.temp, 2700, 6500)-2700)*1000/3800)
+    draw(s, mut v)
+}
+
+fn draw(s: Console, mut v: tui.View<Msg>) {
+    let mint = tui.Color.rgb(110, 225, 190)
+    let amber = tui.Color.rgb(255, 192, 100)
+    v.col(tui.Box { padding: .all(1) }) { mut v =>
+        v.text("L U M E N    /    WiZ    ·    ${s.status}", .{ bold: true, foreground: mint })
+        v.text_untrusted("${s.name}   ·   ${s.cfg.last}")
+        v.text(" ")
+        if !s.lights.is_empty() {
+            v.text("Switch light", .{ bold: true })
+            for i in 0..s.lights.len() {
+                let ip = s.lights[i]
+                let name = s.cfg.names.get("wiz/$ip") ?? "WiZ"
+                v.text_untrusted(" $name   $ip ", .{ reverse: i == s.cursor })
+            }
+            if s.editing {
+                v.text_untrusted("Alias: ${s.alias}▏", .{ foreground: amber })
+                v.text("Enter save  ·  Esc cancel")
+            } else { v.text("↑ ↓ select  ·  Enter connect  ·  n rename  ·  Esc back") }
+        } else {
+            let power = if s.lamp.on { "● ON" } else { "○ OFF" }
+            v.row(tui.Box {}) { mut v =>
+                v.button("power", power, .Power)
+                v.button("switch", "Switch", .Switch)
+                v.button("quit", "Quit", .Quit)
+            }
+            v.text(" ")
+            v.text(" Brightness   ${s.lamp.brightness}% ", .{ reverse: !s.temp, bold: true })
+            v.progress(.{ permille: std.num.max(s.shown_brightness, 0).to_u16(), foreground: mint })
+            v.text(" ")
+            let warmth = if s.lamp.temp == 0 { "color mode" } else if s.lamp.temp < 3500 { "warm" } else if s.lamp.temp < 5000 { "neutral" } else { "cool" }
+            v.text(" Temperature   ${s.lamp.temp} K   ·   $warmth ", .{ reverse: s.temp, bold: true })
+            v.progress(.{ permille: std.num.max(s.shown_temp, 0).to_u16(), foreground: amber })
+            v.text(" ")
+            v.row(tui.Box {}) { mut v =>
+                v.button("less", "−", .Less)
+                v.button("more", "+", .More)
+                v.button("focus", "1 Focus", .Focus)
+                v.button("read", "2 Read", .Read)
+                v.button("relax", "3 Relax", .Relax)
+            }
+            v.text("↑ ↓ select   ← → adjust   o power   s lights   q quit", .{ dim: true })
+        }
+    }
+}
+
+fn act(mut s: Console, msg: Msg) -> tui.Action needs { Mac } {
+    let host = s.cfg.last.clone()
+    let ok = match msg {
+        .Quit => return .Quit,
+        .Switch => {
+            s.searching = true
+            s.status = "Searching your network…"
+            s.next = Mac.now() + 50
+            s.cursor = 0
+            return .Redraw
+        },
+        .Power => write_lamp(host, "{\"state\":${!s.lamp.on}}"),
+        .Focus => apply(host, 90, 5000, "on"),
+        .Read => apply(host, 65, 3800, "on"),
+        .Relax => apply(host, 25, 2700, "on"),
+        .Less | .More => {
+            let step: i64 = if msg is .Less { -1 } else { 1 }
+            if s.temp {
+                apply(host, 0, std.num.clamp(s.lamp.temp + step*100, 2700, 6500), "leave")
+            } else {
+                apply(host, std.num.clamp(s.lamp.brightness + step*2, 1, 100), 0, "leave")
+            }
+        }
+    }
+    if ok { s.next = 0 } else {
+        s.status = "Write failed · check connection"
+        s.next = Mac.now() + 2500
+    }
+    .Redraw
+}
+
+fn keypress(mut s: Console, ev: terminal.Event) -> tui.Action needs { Mac, std.sys.Fs } {
+    let .Key { code, kind, mods, .. } = ev else { return .None }
+    if kind == terminal.KEY_RELEASE { return .None }
+    if code == 'c' && (mods & terminal.MOD_CTRL) != 0 { return .Quit }
+    let up = code == terminal.KEY_UP || code == 'k'
+    let down = code == terminal.KEY_DOWN || code == 'j'
+    if !s.lights.is_empty() {
+        let ip = s.lights[s.cursor].clone()
+        if s.editing {
+            if code == terminal.KEY_ESCAPE { s.editing = false }
+            else if code == terminal.KEY_ENTER {
+                let name = s.alias.trim()
+                if name.is_empty() { let _ = s.cfg.names.remove("wiz/$ip") }
+                else { s.cfg.names.insert("wiz/$ip", move name) }
+                if !save(s.cfg) { s.status = "Cannot save alias" }
+                if ip == s.cfg.last { s.name = display(s.cfg, ip) }
+                s.editing = false
+            } else if code == terminal.KEY_BACKSPACE && !s.alias.is_empty() {
+                s.alias = s.alias[0..s.alias.floor_char_boundary(s.alias.len()-1)].clone()
+            } else if code >= 32 && code < 0x110000 && code != 127 && (code < 57344 || code > 63743) && s.alias.len() < 96 {
+                std.text.push_scalar(mut s.alias, code)
+            }
+        } else if code == terminal.KEY_ESCAPE || code == 'q' { s.lights.clear(); s.next = 0 }
+        else if up && s.cursor > 0 { s.cursor -= 1 }
+        else if down && s.cursor+1 < s.lights.len() { s.cursor += 1 }
+        else if code == 'n' { s.editing = true; s.alias = s.cfg.names.get("wiz/$ip") ?? "" }
+        else if code == terminal.KEY_ENTER {
+            if read_lamp(ip) is .Some(lamp) {
+                s.lamp = lamp
+                s.name = display(s.cfg, ip)
+                s.cfg.last = move ip
+                s.lights.clear()
+                s.status = "Connected"
+                if !save(s.cfg) { s.status = "Cannot save selection" }
+            } else { s.status = "Light unavailable" }
+        }
+        return .Redraw
+    }
+    if code == 'q' || code == terminal.KEY_ESCAPE { return .Quit }
+    if up || down { s.temp = down; return .Redraw }
+    if code == 'o' || code == ' ' { return act(mut s, .Power) }
+    if code == 's' { return act(mut s, .Switch) }
+    if code == 'h' || code == terminal.KEY_LEFT { return act(mut s, .Less) }
+    if code == 'l' || code == terminal.KEY_RIGHT { return act(mut s, .More) }
+    if code == '1' { return act(mut s, .Focus) }
+    if code == '2' { return act(mut s, .Read) }
+    if code == '3' { return act(mut s, .Relax) }
+    .None
+}
+
+fn console(move state: Console) -> u8 needs { Mac, std.sys.Env, std.sys.Fs, terminal.HostSys, terminal.TermWakeCtlSys, std.os.Libc, std.os.ExitCleanup } {
+    let config = tui.RunConfig { title: "Lumen", tick_ms: 50 }
+    let rt = tui.Runtime.new<Msg>(80, 24, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
+    let wake = terminal.WakeChannel.open()
+    defer terminal.WakeChannel.close(move wake)
+    let inbox = std.sync.Channel.new<Msg>(16)
+    defer std.sync.Channel.release(inbox)
+    let rc = tui.run(mut rt, mut state, config, wake, inbox,
+        { mut s, mut v => frame(mut s, mut v) },
+        { mut s, move msg => act(mut s, msg) },
+        { mut s, ev, _ => keypress(mut s, ev) })
+    if rc == 0 { 0 } else { 1 }
+}

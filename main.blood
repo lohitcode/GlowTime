@@ -1,0 +1,152 @@
+namespace lumen
+
+const HELP: str = """
+Usage: lumen [--host ADDRESS] [--driver wiz] [--name ALIAS]
+       lumen [--host ADDRESS] [--temp K] [--brightness PERCENT]
+       lumen comment [flags] [request]
+       lumen --comment [flags] [request]
+
+Without a command, open the interactive WiZ dashboard.
+Brightness: 1–100%. Temperature: 2700–6500 K. Exact settings turn on the lamp.
+Comment mode uses JEV_API_KEY and accepts a request on stdin.
+"""
+
+struct Args {
+    host: str = ""
+    name: str = ""
+    temp: i64 = 0
+    brightness: i64 = 0
+    comment: bool = false
+    request: str = ""
+    error: str = ""
+    help: bool = false
+}
+
+fn parse(args: Vec<str>) -> Args {
+    let o = Args {}
+    let i: u64 = 0
+    if args.len() > 0 && args[0] == "comment" { o.comment = true; i += 1 }
+    while i < args.len() {
+        let arg = args[i]
+        if !arg.starts_with("-") { break }
+        i += 1
+        if arg == "--" { break }
+        let first: u64 = if arg.starts_with("--") { 2 } else { 1 }
+        let end = arg.find("=") ?? arg.len()
+        let key = arg[first..end]
+        if key == "help" || key == "h" { o.help = true; return move o }
+        if key == "comment" && end == arg.len() { o.comment = true; continue }
+        let value = if end < arg.len() { arg[end+1..arg.len()].clone() }
+            else if i < args.len() { i += 1; args[i-1].clone() }
+            else { return Args { error: "Expected a value for $arg" } }
+        if key == "host" { o.host = move value }
+        else if key == "name" { o.name = move value }
+        else if key == "driver" {
+            if value != "wiz" { return Args { error: "Unknown driver: $value" } }
+        } else if key == "temp" || key == "brightness" {
+            let v = std.num.parse_i64(value) ?? return Args { error: "Expected an integer for --$key" }
+            if key == "temp" { o.temp = std.num.clamp(v, 2700, 6500) }
+            else { o.brightness = std.num.clamp(v, 1, 100) }
+        } else { return Args { error: "Unknown flag: $arg" } }
+    }
+    o.request = std.text.join(args.slice(i, args.len()), " ").trim()
+    if o.comment && (o.brightness != 0 || o.temp != 0) {
+        o.error = "--comment cannot be combined with --temp or --brightness"
+    }
+    if !o.comment && !o.request.is_empty() { o.error = "Use lumen comment for a lighting request" }
+    move o
+}
+
+fn fail_cli(message: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("lumen: $message")
+    1
+}
+
+fn input(prompt: str) -> str needs { std.sys.Stdio, Mac } {
+    let interactive = Mac.tty(0) != 0
+    if interactive { std.sys.Stdio.eprintln(prompt) }
+    let bytes = std.bytes.Bytes.new()
+    while bytes.len() < 8192 {
+        let count = std.sys.Stdio.read_in(mut bytes) ?? break
+        if count == 0 || interactive { break }
+    }
+    (bytes.to_str() ?? "").trim()
+}
+
+fn select_host(host: str, cfg: Settings) -> str needs { Mac, std.sys.Stdio } {
+    if !host.is_empty() { return host.clone() }
+    if !cfg.last.is_empty() {
+        if read_lamp(cfg.last).is_some() { return cfg.last.clone() }
+        std.sys.Stdio.eprintln("Last light unavailable. Discovering…")
+    }
+    let hosts = discover()
+    if hosts.is_empty() { return "" }
+    if hosts.len() == 1 { return hosts[0].clone() }
+    for i in 0..hosts.len() { std.sys.Stdio.eprintln("${i+1}. ${clean(display(cfg, hosts[i]))}") }
+    let choice = std.num.parse_u64(input("Choose a light:")) ?? 0
+    if choice == 0 || choice > hosts.len() { return "" }
+    hosts[choice-1].clone()
+}
+
+fn summary(name: str, lamp: Lamp, d: Decision) -> str {
+    if d.power == "off" { return "$name: off" }
+    let suffix = if d.power == "leave" && !lamp.on { " (power unchanged, light is off)" } else { "" }
+    "$name: ${d.brightness}% brightness, ${d.temp} K$suffix"
+}
+
+fn clean(s: str) -> str {
+    let out = ""
+    for c in s.chars() {
+        if c >= 32 && (c < 127 || c >= 160) { std.text.push_scalar(mut out, c) }
+    }
+    move out
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, Mac, std.os.Libc, std.os.ExitCleanup, terminal.HostSys, terminal.TermWakeCtlSys } {
+        Mac.private_files()
+        let args = parse(std.os.args())
+        if args.help { std.sys.Stdio.write_out("$HELP\n") ?? return 1; return 0 }
+        if !args.error.is_empty() { return fail_cli(args.error) }
+        let home = std.os.env("HOME") ?? return fail_cli("HOME is missing")
+        let dir = "$home/Library/Application Support/lumen"
+        let cfg = settings(dir, std.sys.Fs.read_text("$dir/config.json") ?? "")
+        let file = if args.comment { std.sys.Fs.read_text("$home/.config/lumen/jev.env") ?? "" } else { "" }
+        let key = if args.comment { setting(file, "JEV_API_KEY", setting(file, "TYPESAFE_API_KEY", "")) } else { "" }
+        if args.comment && key.is_empty() { return fail_cli("Set JEV_API_KEY in ~/.config/lumen/jev.env or export it") }
+        let host = select_host(args.host, cfg)
+        if host.is_empty() { return fail_cli("No light selected. Check your LAN or use --host.") }
+        let .Some(lamp) = read_lamp(host) else { return fail_cli("No WiZ response from $host") }
+        cfg.last = host.clone()
+        if !args.name.is_empty() {
+            cfg.names.insert("wiz/$host", args.name.clone())
+            if !write_lamp(host, "{\"friendlyName\":${std.json.encode(args.name)}}", true) {
+                std.sys.Stdio.eprintln("Device kept its current name; using the local alias.")
+            }
+            if !save(cfg) { std.sys.Stdio.eprintln("Could not save alias") }
+        }
+        let name = clean(display(cfg, host))
+        if args.comment {
+            let request = if args.request.is_empty() { input("Describe the lighting you want:") } else { args.request.clone() }
+            if request.is_empty() { return fail_cli("No lighting request was provided") }
+            std.sys.Stdio.eprintln("Asking Jev…")
+            let .Some(d) = ask(file, key, request, lamp) else { return fail_cli("Jev request failed or returned invalid answers") }
+            if !apply(host, d.brightness, d.temp, d.power) { return fail_cli("WiZ write failed") }
+            if !save(cfg) { std.sys.Stdio.eprintln("Could not save last light") }
+            let line = summary(name, lamp, d)
+            if Mac.tty(1) != 0 {
+                std.sys.Stdio.write_out("\x1b[1;36m╭ LUMEN  ·  ${clean(d.activity)}\x1b[0m\n│ $line\n│ Previously ${lamp.brightness}%  ·  ${lamp.temp} K\n│ ${clean(request)}\n╰ ${clean(d.model)}  ·  ${d.confidence}\n") ?? return 1
+            } else { std.sys.Stdio.write_out("$line\n") ?? return 1 }
+            return 0
+        }
+        if args.brightness != 0 || args.temp != 0 {
+            if !apply(host, args.brightness, args.temp, "on") { return fail_cli("WiZ write failed") }
+            let .Some(after) = read_lamp(host) else { return fail_cli("Could not verify settings") }
+            std.sys.Stdio.write_out("$name: ${after.temp} K, ${after.brightness}% brightness\n") ?? return 1
+            return 0
+        }
+        if Mac.tty(0) == 0 || Mac.tty(1) == 0 { return fail_cli("Dashboard needs a terminal") }
+        if !save(cfg) { std.sys.Stdio.eprintln("Could not save last light") }
+        console(Console { cfg: move cfg, name: move name, lamp: lamp, next: Mac.now()+2000 })
+    }
+}

@@ -37,11 +37,8 @@ lumen comment "I'm eating dinner"   # one-shot, no prompt
 - Comment mode asks Jev four typed questions: `activity`, `power`
   (`on`/`off`/`leave`), `brightness`, and `warmth`. Scores are mapped
   deterministically onto the light's hardware ranges; no LLM is involved.
-- In a terminal it renders a compact result card: the mood is the bright
-  headline, applied values get colored meters, and secondary text (labels,
-  request quote, confidence footer) is muted. When stdout is piped it prints a
-  single plain summary line instead. The prompt and progress message go to
-  stderr; a low-confidence applied value is marked in amber.
+- A terminal result card shows the mood, previous settings, request, and
+  confidence. Piped stdout contains one summary line. Prompts go to stderr.
 - It cannot be combined with `--temp`/`--brightness`.
 - Credentials live in `~/.config/lumen/jev.env` (mode `0600`):
   `JEV_API_KEY`, optional `JEV_MODEL`, optional `JEV_BASE_URL`.
@@ -57,8 +54,9 @@ lumen comment "I'm eating dinner"   # one-shot, no prompt
 lumen --host <ip>          # arrows: ↓ selects Temperature, ←/→ adjust (±100 K)
 ```
 
-The TUI needs a real terminal (a controlling TTY). It will not render inside a
-non-interactive shell or CI job.
+The Blood dashboard needs a real terminal. Press `o` for power, `s` to switch
+lights, `n` in the switcher to edit an alias, or `q` to quit. `1`, `2` and `3`
+apply Focus, Read and Relax immediately.
 
 ## Presets
 
@@ -87,6 +85,6 @@ If a bulb changes IP (new network / DHCP), the name no longer matches — re-run
   (Settings → Security settings → Allow local communication).
 - **Bulb not found** — confirm the same subnet and disable router AP isolation.
 - **`JEV_API_KEY is not set`** — add it to `~/.config/lumen/jev.env` or export it.
-- **`jev: http 401`** — the TypeSafe key is invalid or expired; rotate it.
+- **Jev request failed** — check the endpoint, network, and TypeSafe key.
 - **No TTY** — expected outside a terminal; use the non-interactive flags instead, or
   pipe a request: `echo "I'm studying" | lumen comment --host <ip>`.

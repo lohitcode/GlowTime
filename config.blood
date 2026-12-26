@@ -1,0 +1,56 @@
+namespace lumen
+
+struct Settings {
+    dir: str
+    last: str = ""
+    names: Map<str, str> = Map.new()
+}
+
+fn settings(dir: str, data: str) -> Settings {
+    let cfg = Settings { dir: dir.clone() }
+    let root = std.json.Cursor.new(data)
+    if read_names(root) is .Some(names) { cfg.names = names }
+    let last = root.field("last_light") ?? return move cfg
+    if (last.str_or("driver", "") ?? "") != "wiz" { return move cfg }
+    cfg.last = last.str_or("address", "") ?? ""
+    let old = last.str_or("name", "") ?? ""
+    let key = "wiz/${cfg.last}"
+    if !old.is_empty() && !cfg.names.contains(key) { cfg.names.insert(move key, move old) }
+    move cfg
+}
+
+fn read_names(root: std.json.Cursor) -> Option<Map<str, str>> {
+    let names = root.field("names") ?? return .None
+    let values: Map<str, str> = names.decode() ?? return .None
+    .Some(move values)
+}
+
+fn save(cfg: Settings) -> bool needs { std.sys.Fs } {
+    let data = "{\"last_light\":{\"driver\":\"wiz\",\"address\":${std.json.encode(cfg.last)}},\"names\":${std.json.encode(cfg.names)}}"
+    std.sys.Fs.make_dir_all(cfg.dir) ?? return false
+    std.sys.Fs.write_atomic("${cfg.dir}/config.json", data) ?? return false
+    true
+}
+
+fn display(cfg: Settings, host: str) -> str needs { Mac } {
+    if cfg.names.get_view("wiz/$host") is .Some(n) { return n.to_owned() }
+    label(host)
+}
+
+fn setting(file: str, key: str, fallback: str) -> str needs { std.sys.Env } {
+    let env = std.os.env(key) ?? ""
+    if !env.trim().is_empty() { return env.trim() }
+    let value = fallback.clone()
+    for row in file.lines() {
+        let line = row.trim()
+        let i = line.find("=") ?? continue
+        let name = line[0..i].trim()
+        if name != key && name != "export $key" { continue }
+        value = line[i+1..line.len()].trim()
+        let n = value.len()
+        if n >= 2 && value.byte(0) == value.byte(n-1) && (value.byte(0) == 34 || value.byte(0) == 39) {
+            value = value[1..n-1].clone()
+        }
+    }
+    move value
+}

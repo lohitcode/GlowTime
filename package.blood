@@ -1,0 +1,16 @@
+Package {
+    name: "lumen"
+    version: "0.2.0"
+    toolchain: "0.0.24"
+    entry: "lumen.main"
+    ffi: Ffi {
+        symbols: ["lumen_*", "isatty"]
+        macos: Link {
+            c_sources: ["mac.m"]
+            c_flags: ["-fobjc-arc"]
+            frameworks: ["Foundation"]
+        }
+    }
+    deps: [Dep { name: "tui", source: .Blood, caps: [.Env], allow_ffi: true }]
+    grants: [Grant { via: ["tui", "terminal"], caps: [.Env], allow_ffi: true }]
+}

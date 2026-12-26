@@ -1,0 +1,90 @@
+namespace lumen
+
+fn period(h: i64) -> str {
+    if h < 5 { "late night" } else if h < 9 { "early morning" }
+    else if h < 12 { "morning" } else if h < 17 { "afternoon" }
+    else if h < 21 { "evening" } else { "night" }
+}
+
+fn scale(score: f64, low: i64, high: i64) -> i64 {
+    low + (std.num.clamp(score, 0.0, 4.0) * (high-low).to_f64() / 4.0 + 0.5).to_i64()
+}
+
+struct Decision {
+    power: str
+    activity: str
+    model: str
+    brightness: i64 = 0
+    temp: i64 = 0
+    confidence: str
+}
+
+fn percent(a: std.json.Cursor) -> i64 {
+    let ratio = std.num.clamp(a.f64_or("confidence", 0.0) ?? 0.0, 0.0, 1.0)
+    (ratio * 100.0 + 0.5).to_i64()
+}
+
+fn decision(data: str) -> Option<Decision> {
+    let check = std.json.Cursor.new(data)
+    check.skip_value() ?? return .None
+    if !check.at_end() { return .None }
+    let root = std.json.Cursor.new(data)
+    let answers = root.field("answers") ?? return .None
+    let p = answers.field("power") ?? return .None
+    if (p.str_or("type", "choice") ?? "") != "choice" { return .None }
+    let power = p.str_or("choice", "") ?? ""
+    if power != "on" && power != "leave" && power != "off" { return .None }
+    let activity = "other"
+    if (try answers.field("activity")) is .Ok(a) {
+        activity = "${a.str_or("choice", "other") ?? "other"}  ${percent(a)}%"
+    }
+    let d = Decision { power: power.clone(), activity: move activity,
+                       model: root.str_or("model", "Jev") ?? "Jev", confidence: "power ${percent(p)}%" }
+    if power == "off" { return .Some(move d) }
+    let b = answers.field("brightness") ?? return .None
+    let t = answers.field("warmth") ?? return .None
+    if (b.str_or("type", "score") ?? "") != "score" || (t.str_or("type", "score") ?? "") != "score" { return .None }
+    let bs = b.field("score") ?? return .None
+    let ts = t.field("score") ?? return .None
+    d.brightness = scale(bs.as_f64() ?? return .None, 1, 100)
+    d.temp = scale(ts.as_f64() ?? return .None, 2700, 6500)
+    d.confidence.push("  brightness ${percent(b)}%  temperature ${percent(t)}%")
+    if percent(b) < 50 || percent(t) < 50 { d.confidence.push("  ·  low confidence") }
+    .Some(move d)
+}
+
+fn payload(model: str, request: str, lamp: Lamp, clock: Vec<str>) -> str {
+    let questions = """
+    {
+      "power":{"type":"choice","instructions":"Choose on for a mood or adjustment even if currently off. Choose off or leave only if explicitly requested.","criteria":{"on":"Turn on","off":"Turn off","leave":"Keep power unchanged"}},
+      "activity":{"type":"choice","instructions":"Which activity best describes this request at the local time?","criteria":{"focus":"Work or study","reading":"Reading","eating":"Dining","relaxing":"Winding down","sleep":"Sleeping","movie":"Watching TV","morning":"Waking up","other":"Unclear"}},
+      "brightness":{"type":"score","instructions":"How bright should the lamp be given the current state, activity and time?","criteria":["Very dim, barely visible","Dim and soft","Comfortable, medium light","Bright and clear","Maximum brightness"]},
+      "warmth":{"type":"score","instructions":"How warm or cool should the light be? Prefer warmer at night. Lower is warmer.","criteria":["Very warm, candle-like amber","Warm, cozy evening light","Neutral white","Cool, crisp light","Daylight, very cool"]}
+    }
+    """
+    let when = period(std.num.parse_i64(clock[2]) ?? 12)
+    let temp = if lamp.temp > 0 { ",\"temp_k\":${lamp.temp}" } else { "" }
+    let stamp = clock[0].clone()
+    let n = stamp.len()
+    if n >= 5 { stamp = "${stamp[0..n-2]}:${stamp[n-2..n]}" }
+    """
+    {"model":${std.json.encode(model)},"questions":$questions,"state":{
+      "request":${std.json.encode(request)},"local_time":${std.json.encode(stamp)},
+      "time_of_day":"$when","day_of_week":${std.json.encode(clock[1])},"timezone":${std.json.encode(clock[3])},
+      "current":{"on":${lamp.on},"brightness_percent":${lamp.brightness}$temp},
+      "hardware_ranges":{"brightness_percent":[1,100],"temp_k":[2700,6500]}}}
+    """
+}
+
+fn ask(file: str, key: str, request: str, lamp: Lamp) -> Option<Decision> needs { Mac, std.sys.Env } {
+    let url = setting(file, "JEV_BASE_URL", "https://api.typesafe.ai/v1/systemone")
+    let model = setting(file, "JEV_MODEL", "jev-1.14.0")
+    let buf: Vec<u8> = Vec.filled(2097152, 0)
+    let size = Mac.local_time(mut buf.items.slice_mut(0, 256))
+    let time = std.text.from_utf8_slice(buf[0..size]) ?? return .None
+    let clock = time.split("|")
+    if clock.len() != 5 { return .None }
+    let body = payload(model, request, lamp, clock)
+    let n = Mac.post(url, key, body, mut buf.items.slice_mut(0, 2097152))
+    decision(std.text.from_utf8_slice(buf[0..n]) ?? "")
+}
