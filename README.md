@@ -17,7 +17,7 @@ The installer puts both tools in your home directory (`~/Applications` and
 `~/.local/bin`). On first install it copies saved light settings and Jev
 credentials from the old `lumen` locations if the new files are missing.
 
-Launch **GlowTime** from Applications. Look for the lightbulb in the menu
+Launch **GlowTime** from Applications. Look for the sun in the menu
 bar. The app has no Dock icon or desktop widget. macOS controls placement;
 hold Command and drag the icon to reposition it. The last tab is remembered.
 
@@ -31,7 +31,8 @@ hold Command and drag the icon to reposition it. The last tab is remembered.
   Return starts work. Pause excludes time, and Stop or R saves elapsed work
   and resets to the last duration. The countdown continues across tab changes,
   closing the panel, sleep, and relaunch. After quitting, any expiry is handled
-  on relaunch. There are no break cycles.
+  on relaunch. The Focus total shows the last 24 hours of work, including
+  active time and excluding pauses. It rolls forward across midnight.
 - **Settings** — Review seven days of focus history, preview a chime, adjust
   volume, and optionally enable notifications, login launch, or focus lighting.
   Focus lighting needs a connected bulb. It sets 85% at 5000 K and attempts

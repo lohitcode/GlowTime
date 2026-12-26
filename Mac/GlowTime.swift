@@ -2,6 +2,10 @@ import SwiftUI
 import ServiceManagement
 import UserNotifications
 
+enum GlowIcon {
+    static let sun = "sun.max"
+}
+
 #if !VIEW_TEST
 @main
 struct GlowTime: App {
@@ -16,10 +20,10 @@ struct GlowTime: App {
             Panel(clock: clock)
         } label: {
             if clock.timer.active {
-                Text("\(Image(systemName: clock.timer.started == nil ? "pause.circle" : "timer")) \(clockText(clock.left))")
+                Text("\(Image(systemName: GlowIcon.sun)) \(clock.timer.started == nil ? "Ⅱ " : "")\(clockText(clock.left))")
                     .monospacedDigit()
             } else {
-                Image(nsImage: Bulb.filled).accessibilityLabel("GlowTime")
+                Image(systemName: GlowIcon.sun).accessibilityLabel("GlowTime")
             }
         }.menuBarExtraStyle(.window)
     }
@@ -33,7 +37,7 @@ struct Panel: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack {
-                Image(systemName: "sun.max").foregroundStyle(.secondary)
+                Image(systemName: GlowIcon.sun).foregroundStyle(.secondary)
                 Text("GlowTime").font(.headline)
                 Spacer()
                 Button { withAnimation(.snappy) { settings.toggle() } } label: {
@@ -44,7 +48,7 @@ struct Panel: View {
                 Preferences(clock: clock).frame(height: 330)
             } else {
                 Picker("View", selection: $tab) {
-                    Label("Lights", systemImage: "lightbulb").tag(0)
+                    Label("Lights", systemImage: GlowIcon.sun).tag(0)
                     Label("Focus", systemImage: "timer").tag(1)
                 }.pickerStyle(.segmented).labelsHidden().controlSize(.large)
                 Group {

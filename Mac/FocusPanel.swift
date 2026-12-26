@@ -116,10 +116,12 @@ struct FocusPanel: View {
             }.controlSize(.large)
             Divider()
             HStack {
-                Label("Today’s focus", systemImage: "clock")
+                Label("Focus · Last 24 hours", systemImage: "clock")
                 Spacer()
-                Text(clockText(Int(timer.worked(on: clock.now, now: clock.now.milliseconds))))
-                    .monospacedDigit().fontWeight(.semibold)
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    Text(clockText(Int(timer.workedLast24Hours(now: tick.date.milliseconds))))
+                        .monospacedDigit().fontWeight(.semibold)
+                }
             }
         }.padding(.top, 6).onAppear { clock.update(); editing = true }
     }

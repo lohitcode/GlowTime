@@ -10,8 +10,8 @@ struct LightPanel: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack(spacing: 10) {
-                Image(nsImage: lights.online && lights.lamp.on ? Bulb.filled : Bulb.outline)
-                    .resizable().frame(width: 23, height: 23)
+                Image(systemName: GlowIcon.sun)
+                    .font(.title2).foregroundStyle(lights.online && lights.lamp.on ? Color.primary : Color.secondary)
                     .frame(width: 36, height: 36).background(.quaternary, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Menu {

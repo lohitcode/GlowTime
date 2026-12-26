@@ -24,7 +24,14 @@ struct MacTests {
         utc.timeZone = TimeZone(secondsFromGMT: 0)!
         precondition(timer.worked(on: Date(timeIntervalSince1970: 0), now: 99000000, calendar: utc) == 7)
         precondition(timer.worked(on: Date(timeIntervalSince1970: 86400), now: 99000000, calendar: utc) == 5)
-        print("Timer editing, pause, restoration, expiry and midnight accounting passed")
+        precondition(timer.workedLast24Hours(now: 99_000_000) == 10)
+        precondition(timer.workedLast24Hours(now: 172_800_000) == 5)
+        precondition(timer.workedLast24Hours(now: 172_805_000) == 0)
+        timer.start(172_806_000)
+        precondition(timer.workedLast24Hours(now: 172_809_000) == 3)
+        timer.pause(172_809_000)
+        precondition(timer.workedLast24Hours(now: 172_819_000) == 3)
+        print("Timer, pause, restoration, expiry, midnight and rolling 24-hour totals passed")
         guard ProcessInfo.processInfo.environment["GLOWTIME_TEST"] == "1" else { return }
         let host = "127.0.0.1"
         func check(_ req: Request, _ expected: Lamp) throws {

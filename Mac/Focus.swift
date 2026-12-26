@@ -45,9 +45,14 @@ struct WorkTimer: Codable {
     }
     func worked(on date: Date, now: Int64, calendar: Calendar = .current) -> Int64 {
         guard let day = calendar.dateInterval(of: .day, for: date) else { return 0 }
-        let lo = day.start.milliseconds, hi = day.end.milliseconds
+        return worked(from: day.start.milliseconds, until: min(now, day.end.milliseconds))
+    }
+    func workedLast24Hours(now: Int64) -> Int64 {
+        worked(from: now - 86_400_000, until: now)
+    }
+    private func worked(from lo: Int64, until hi: Int64) -> Int64 {
         var total = intervals.reduce(Int64(0)) { $0 + glow_overlap($1.start, $1.end, lo, hi) }
-        if let started { total += glow_overlap(started, min(now, started + duration - accumulated), lo, hi) }
+        if let started { total += glow_overlap(started, started + duration - accumulated, lo, hi) }
         return total / 1000
     }
 }
