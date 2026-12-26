@@ -130,24 +130,48 @@ The dashboard saved about **8.5 MiB** of peak memory. Exact controls saved
 mode took **8.09 ms longer** despite making one fewer WiZ request. The
 benchmark did not isolate the cause of that overhead.
 
-### Binary size, source lines, and packages
+### Code maintained in Lumen
+
+The Go version has **2,022 production code lines** in this repository.
+The Blood version has **682** (528 Blood and 154 Objective-C), **66.3% fewer**.
+Both counts include the code Lumen developers write to call external libraries.
+The implementation behind each call contributes zero lines to either total.
+
+| Application area | Go | Blood build |
+| --- | ---: | ---: |
+| Commands, light selection, and output | 532 | 142 |
+| Interactive dashboard | 561 | 180 |
+| Settings and credentials | 157 | 50 |
+| Jev requests and lighting decisions | 390 | 83 |
+| Light drivers and WiZ protocol | 382 | 73 |
+| Shared macOS bridge for networking, time, and file permissions | — | 154 |
+| **Total** | **2,022** | **682** |
+
+For example, the Go dashboard calls `tea.NewProgram(…)`, `textinput.New()`,
+and `lipgloss.NewStyle()`. The Blood dashboard calls `tui.run(…)`,
+`terminal.WakeChannel.open()`, and `v.button("power", power, .Power)`.
+Only the lines containing those calls and their arguments in Lumen count.
+
+**Counting method:** At the two commits above, count each nonblank production
+source line once, skipping lines that start with `//` after indentation.
+Exclude tests, manifests, lockfiles, documentation, and all dependency source.
+Include `mac.m` because Lumen maintains that bridge. The Go version handles
+platform work within its application packages and supports a driver registry;
+the Blood version targets WiZ on macOS. Formatting and scope differ, so these
+counts measure code maintained here, not developer effort or feature parity.
+
+### Binary size and dependencies
 
 | Measure | Go | Blood | Change |
 | --- | ---: | ---: | ---: |
 | Default executable | 10.91 MiB | 1.18 MiB | −89.2% |
-| Production source lines | 2,445 | 738 | −69.8% |
-| Test source lines | 942 | 167 | −82.3% |
-| Total source lines | 3,387 | 905 | −73.3% |
 | Direct dependencies | 4 | 1 | −75.0% |
 | Indirect dependencies | 17 | 5 | −70.6% |
 | Total declared or locked dependencies | 21 | 6 | −71.4% |
 
 The Go executable was **7.50 MiB** when stripped with `-ldflags='-s -w'`;
-the default Blood executable was still **84.3% smaller**. Source counts
-include comments and blank lines and exclude manifests and documentation.
-Blood’s production total includes **572 Blood lines** and **166 Objective-C
-lines**; its tests include **60 Blood lines** and **107 Python lines**. The
-smaller test suite does not establish equivalent coverage.
+the default Blood executable was still **84.3% smaller**. Dependency counts
+describe the build requirements and are separate from application code size.
 
 - **Go:** Direct dependencies are Bubble Tea (TUI), Bubbles (components),
   Lip Gloss (styling and layout), and termenv (terminal capabilities).
