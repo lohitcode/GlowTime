@@ -1,12 +1,29 @@
 # Lumen
 
-Control WiZ lights from a Mac terminal. Use the dashboard, set exact values in
-a script, or describe the lighting you want. Discovery and manual control run
-on your LAN. Only comment mode contacts Jev.
+Lumen is a command-line app for controlling WiZ smart lights from a Mac.
+Open the interactive dashboard to adjust power, brightness, and white
+temperature, use exact flags in a script, or describe the lighting you want
+in plain language. Discovery and manual control stay on your local network.
+Only natural-language comment mode contacts Jev.
 
-The `main` branch uses [Blood](https://blood-lang.org/) 0.0.24 and its
-`tui` package. The previous implementation is on the
-[`go` branch](https://github.com/lohitcode/lumen/tree/go).
+## Why move from Go to Blood?
+
+Lumen’s most common path is local, interactive control. We moved to
+[Blood](https://blood-lang.org/) to try its native compilation and built-in
+terminal ecosystem while improving that experience. The dashboard now uses
+Blood’s official `tui` package for animated meters, clickable controls,
+connection status, and Focus, Read, and Relax presets.
+
+On the Mac tested, the Blood build was **89% smaller**, and the dashboard
+showed its first frame **34% sooner** while using **59% less peak memory**.
+Local commands also used less CPU. Jev comment mode was slower in the local
+benchmark, and the new build targets Apple silicon macOS. Blood is still in
+pre-alpha, so `main` pins Blood 0.0.24 and the
+[`go` branch](https://github.com/lohitcode/lumen/tree/go) preserves the original
+implementation.
+
+[Install](#install) · [Dashboard](#dashboard) · [Comment mode](#comment-mode) ·
+[Benchmark report](#go-vs-blood-benchmark)
 
 ## Install
 
@@ -80,6 +97,86 @@ hardware ranges. Lumen asks for activity, power, brightness and warmth.
 It maps the two scores to device ranges locally and rejects invalid decisions.
 The terminal shows a result card; redirected stdout contains one summary line.
 Use exact flags and comment mode in separate commands.
+
+## Go vs. Blood benchmark
+
+Measured on an **Apple M1 Pro with 16 GiB RAM, running macOS 27.3**. Both
+executables were native arm64 builds: Go 1.27.5 at `1555752` and Blood 0.0.24
+at `124e6d0`. Percent changes are relative to Go.
+
+### Runtime, CPU, and memory
+
+| Workload | Measure | Go | Blood | Change |
+| --- | --- | ---: | ---: | ---: |
+| CLI startup (`--help`) | Elapsed | 8.28 ms | 6.68 ms | −19.4% |
+| | CPU time | 5.12 ms | 3.99 ms | −22.1% |
+| | Peak memory | 9.97 MiB | 5.08 MiB | −49.1% |
+| Set brightness and temperature | Elapsed | 10.97 ms | 9.33 ms | −15.0% |
+| | CPU time | 6.80 ms | 5.09 ms | −25.2% |
+| | Peak memory | 10.93 MiB | 5.33 MiB | −51.3% |
+| | WiZ requests | 12 | 12 | No change |
+| Dashboard | First frame | 50.35 ms | 33.31 ms | −33.8% |
+| | CPU time over a 5-second idle run | 85.17 ms | 46.52 ms | −45.4% |
+| | Share of one CPU core | 1.67% | 0.92% | −45.0% |
+| | Peak memory | 14.41 MiB | 5.91 MiB | −59.0% |
+| | WiZ requests during the run | 6 | 4 | −33.3% |
+| Jev comment mode | Elapsed | 12.53 ms | 20.62 ms | +64.6% |
+| | CPU time | 7.92 ms | 14.16 ms | +78.9% |
+| | Peak memory | 11.88 MiB | 11.99 MiB | +1.0% |
+| | WiZ requests | 12 | 11 | −8.3% |
+
+The dashboard saved about **8.5 MiB** of peak memory. Exact controls saved
+**1.64 ms** of elapsed time with the same number of WiZ requests. Comment
+mode took **8.09 ms longer** despite making one fewer WiZ request. The
+benchmark did not isolate the cause of that overhead.
+
+### Binary size, source lines, and packages
+
+| Measure | Go | Blood | Change |
+| --- | ---: | ---: | ---: |
+| Default executable | 10.91 MiB | 1.18 MiB | −89.2% |
+| Production source lines | 2,445 | 738 | −69.8% |
+| Test source lines | 942 | 167 | −82.3% |
+| Total source lines | 3,387 | 905 | −73.3% |
+| Direct dependencies | 4 | 1 | −75.0% |
+| Indirect dependencies | 17 | 5 | −70.6% |
+| Total declared or locked dependencies | 21 | 6 | −71.4% |
+
+The Go executable was **7.50 MiB** when stripped with `-ldflags='-s -w'`;
+the default Blood executable was still **84.3% smaller**. Source counts
+include comments and blank lines and exclude manifests and documentation.
+Blood’s production total includes **572 Blood lines** and **166 Objective-C
+lines**; its tests include **60 Blood lines** and **107 Python lines**. The
+smaller test suite does not establish equivalent coverage.
+
+- **Go:** Direct dependencies are Bubble Tea (TUI), Bubbles (components),
+  Lip Gloss (styling and layout), and termenv (terminal capabilities).
+  Of the 21 modules declared in `go.mod`, 18 contributed packages to the
+  macOS build.
+- **Blood:** The direct dependency is `tui`. The lockfile also includes
+  `terminal`, `ansi`, `fuzzy`, `ui.doc`, and `ui.tokens`, all from the
+  official Blood repository. The Objective-C bridge uses Darwin sockets
+  and Foundation URLSession for system TLS. System libraries and language
+  standard libraries are excluded from both dependency counts.
+
+### How we measured
+
+- **Samples:** Median of 40 CLI startups, 30 exact-control commands, 20
+  comment commands, and three 5-second idle dashboard runs per build.
+  Each sample starts a fresh process; the two builds ran in alternating
+  order. Two warm-up runs per build were discarded for each short command.
+- **Timing and memory:** Wall time uses a monotonic clock. CPU time is user
+  plus system time, and memory is peak resident set size from macOS. The
+  dashboard ran in an 80 × 24 pseudo-terminal. First-frame timing stops at
+  the first `Brightness` label. The dashboard samples include startup and exit.
+- **Network:** A WiZ simulator on the same Mac exercised the legacy
+  `setState` fallback. Jev used a local HTTP endpoint with a fixed response.
+  The results exclude physical bulb latency, cloud latency, and live TLS
+  handshakes.
+
+These measurements compare two versions of Lumen. Differences in terminal
+rendering, WiZ polling, HTTP transport, and compiler defaults are part of
+the result, so the figures are not a general benchmark of Go versus Blood.
 
 ## Development
 
