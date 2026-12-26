@@ -1,4 +1,4 @@
-namespace lumen
+namespace glowtime
 
 test "parse subcommand and exact flags" {
     let args = parse(["comment", "--host=example", "reading", "now"])

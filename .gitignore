@@ -1,5 +1,7 @@
 # Compiled binaries
 /lumen
+/glowtime
+/.build/
 /.blood/
 *.exe
 

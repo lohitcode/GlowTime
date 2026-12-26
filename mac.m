@@ -9,13 +9,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-void lumen_private_files(void) { umask(0077); }
+void glowtime_private_files(void) { umask(0077); }
 
-uint64_t lumen_now(void) {
+uint64_t glowtime_now(void) {
     return clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000;
 }
 
-uint64_t lumen_time(char *out, size_t cap) {
+uint64_t glowtime_time(char *out, size_t cap) {
     time_t t = time(NULL);
     struct tm local;
     localtime_r(&t, &local);
@@ -24,7 +24,7 @@ uint64_t lumen_time(char *out, size_t cap) {
 
 // Empty host: broadcast to each active network and return newline-separated
 // peer addresses. Empty payload: identify the interface used by this route.
-uint64_t lumen_udp(const char *host, size_t hn, const char *data, size_t n,
+uint64_t glowtime_udp(const char *host, size_t hn, const char *data, size_t n,
                    char *out, size_t cap) {
     if (hn >= 256 || (hn && memchr(host, 0, hn))) return 0;
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -82,10 +82,10 @@ uint64_t lumen_udp(const char *host, size_t hn, const char *data, size_t n,
             }
         }
     }
-    uint64_t end = lumen_now() + 2000;
+    uint64_t end = glowtime_now() + 2000;
     struct pollfd p = {fd, POLLIN, 0};
     for (;;) {
-        uint64_t now = lumen_now();
+        uint64_t now = glowtime_now();
         if (now >= end || poll(&p, 1, (int)(end-now)) <= 0) break;
         struct sockaddr_in peer;
         socklen_t len = sizeof peer;
@@ -119,9 +119,9 @@ static NSString *text(const char *s, size_t n) {
 }
 
 // Never forward credentials to a redirect target.
-@interface LumenSession : NSObject <NSURLSessionTaskDelegate>
+@interface GlowTimeSession : NSObject <NSURLSessionTaskDelegate>
 @end
-@implementation LumenSession
+@implementation GlowTimeSession
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
  willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request
  completionHandler:(void (^)(NSURLRequest *))completionHandler {
@@ -129,7 +129,7 @@ static NSString *text(const char *s, size_t n) {
 }
 @end
 
-uint64_t lumen_post(const char *url, size_t un, const char *key, size_t kn,
+uint64_t glowtime_post(const char *url, size_t un, const char *key, size_t kn,
                     const char *body, size_t bn, char *out, size_t cap) {
     @autoreleasepool {
         NSURL *endpoint = [NSURL URLWithString:text(url, un)];
@@ -142,7 +142,7 @@ uint64_t lumen_post(const char *url, size_t un, const char *key, size_t kn,
         [req setValue:[@"Bearer " stringByAppendingString:text(key, kn)] forHTTPHeaderField:@"Authorization"];
         NSURLSessionConfiguration *cfg = NSURLSessionConfiguration.ephemeralSessionConfiguration;
         cfg.timeoutIntervalForResource = 14;
-        NSURLSession *session = [NSURLSession sessionWithConfiguration:cfg delegate:[LumenSession new] delegateQueue:nil];
+        NSURLSession *session = [NSURLSession sessionWithConfiguration:cfg delegate:[GlowTimeSession new] delegateQueue:nil];
         __block NSData *result = nil;
         for (int i = 0; i < 3; i++) {
             dispatch_semaphore_t wait = dispatch_semaphore_create(0);

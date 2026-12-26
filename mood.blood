@@ -1,4 +1,4 @@
-namespace lumen
+namespace glowtime
 
 fn period(h: i64) -> str {
     if h < 5 { "late night" } else if h < 9 { "early morning" }

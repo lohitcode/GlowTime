@@ -1,0 +1,5 @@
+Package {
+    name: "glowtime"
+    toolchain: "0.0.24"
+    ffi: Ffi { symbols: ["glow_*", "glowtime_*", "isatty"] }
+}

@@ -1,4 +1,4 @@
-namespace lumen
+namespace glowtime
 
 struct Settings {
     dir: str

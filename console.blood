@@ -1,4 +1,4 @@
-namespace lumen
+namespace glowtime
 
 @derive(Copy)
 enum Msg { Power, Less, More, Focus, Read, Relax, Switch, Quit }
@@ -49,10 +49,9 @@ fn frame(mut s: Console, mut v: tui.View<Msg>) needs { Mac } {
 }
 
 fn draw(s: Console, mut v: tui.View<Msg>) {
-    let mint = tui.Color.rgb(110, 225, 190)
-    let amber = tui.Color.rgb(255, 192, 100)
+    let graphite = tui.Color.rgb(145, 148, 154)
     v.col(tui.Box { padding: .all(1) }) { mut v =>
-        v.text("L U M E N    /    WiZ    ·    ${s.status}", .{ bold: true, foreground: mint })
+        v.text("G L O W T I M E    /    WiZ    ·    ${s.status}", .{ bold: true })
         v.text_untrusted("${s.name}   ·   ${s.cfg.last}")
         v.text(" ")
         if !s.lights.is_empty() {
@@ -63,7 +62,7 @@ fn draw(s: Console, mut v: tui.View<Msg>) {
                 v.text_untrusted(" $name   $ip ", .{ reverse: i == s.cursor })
             }
             if s.editing {
-                v.text_untrusted("Alias: ${s.alias}▏", .{ foreground: amber })
+                v.text_untrusted("Alias: ${s.alias}▏", .{ bold: true })
                 v.text("Enter save  ·  Esc cancel")
             } else { v.text("↑ ↓ select  ·  Enter connect  ·  n rename  ·  Esc back") }
         } else {
@@ -75,11 +74,11 @@ fn draw(s: Console, mut v: tui.View<Msg>) {
             }
             v.text(" ")
             v.text(" Brightness   ${s.lamp.brightness}% ", .{ reverse: !s.temp, bold: true })
-            v.progress(.{ permille: std.num.max(s.shown_brightness, 0).to_u16(), foreground: mint })
+            v.progress(.{ permille: std.num.max(s.shown_brightness, 0).to_u16(), foreground: graphite })
             v.text(" ")
             let warmth = if s.lamp.temp == 0 { "color mode" } else if s.lamp.temp < 3500 { "warm" } else if s.lamp.temp < 5000 { "neutral" } else { "cool" }
             v.text(" Temperature   ${s.lamp.temp} K   ·   $warmth ", .{ reverse: s.temp, bold: true })
-            v.progress(.{ permille: std.num.max(s.shown_temp, 0).to_u16(), foreground: amber })
+            v.progress(.{ permille: std.num.max(s.shown_temp, 0).to_u16(), foreground: graphite })
             v.text(" ")
             v.row(tui.Box {}) { mut v =>
                 v.button("less", "−", .Less)
@@ -175,7 +174,7 @@ fn keypress(mut s: Console, ev: terminal.Event) -> tui.Action needs { Mac, std.s
 }
 
 fn console(move state: Console) -> u8 needs { Mac, std.sys.Env, std.sys.Fs, terminal.HostSys, terminal.TermWakeCtlSys, std.os.Libc, std.os.ExitCleanup } {
-    let config = tui.RunConfig { title: "Lumen", tick_ms: 50 }
+    let config = tui.RunConfig { title: "GlowTime", tick_ms: 50 }
     let rt = tui.Runtime.new<Msg>(80, 24, ui.tokens.Theme.Dark, terminal.caps_from_env(), config)
     let wake = terminal.WakeChannel.open()
     defer terminal.WakeChannel.close(move wake)

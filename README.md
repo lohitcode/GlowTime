@@ -1,14 +1,50 @@
-# Lumen
+# GlowTime
 
-Lumen is a command-line app for controlling WiZ smart lights from a Mac.
-Open the interactive dashboard to adjust power, brightness, and white
-temperature, use exact flags in a script, or describe the lighting you want
-in plain language. Discovery and manual control stay on your local network.
-Only natural-language comment mode contacts Jev.
+GlowTime combines a native macOS menu bar app and the `glowtime` CLI in one
+repository. Control WiZ smart lights from the menu bar or terminal, or track
+your work with a custom countdown. The timer works without a bulb or API key.
+Manual controls use local UDP. Only requests you submit to Jev use its API.
+
+## Menu bar app
+
+On an Apple silicon Mac with macOS 15+, Xcode, and [Blood 0.0.24](https://github.com/anomalyco/blood/releases/tag/v0.0.24):
+
+```sh
+bash Mac/install.sh
+```
+
+The installer puts both tools in your home directory (`~/Applications` and
+`~/.local/bin`). On first install it copies saved light settings and Jev
+credentials from the old `lumen` locations if the new files are missing.
+
+Launch **GlowTime** from Applications. Look for the lightbulb in the menu
+bar. The app has no Dock icon or desktop widget. macOS controls placement;
+hold Command and drag the icon to reposition it. The last tab is remembered.
+
+- **Lights** — Choose a device, search the network, or enter a WiZ address.
+  Toggle power, drag brightness and temperature sliders, or apply a preset.
+  Choose **Describe your lighting** to type or dictate. Review the text and
+  press Return or the arrow to submit it to Jev. Dictation requests microphone
+  and speech permissions and uses on-device recognition where supported;
+  otherwise Apple’s speech service may process audio.
+- **Focus** — Click hours, minutes, or seconds and type `HH:MM:SS`, or adjust
+  with arrow keys or scrolling. The first duration is blank (`00:00:00`).
+  Return starts work. Pause excludes time, and Stop or R saves elapsed work
+  and resets to the last duration. The countdown continues across tab changes,
+  closing the panel, sleep, and relaunch. After quitting, any expiry is handled
+  on relaunch. There are no break cycles.
+- **Settings** — Review seven days of focus history, preview a chime, adjust
+  volume, and optionally enable notifications, login launch, or focus lighting.
+  Focus lighting needs a connected bulb. It sets 85% at 5000 K and attempts
+  to restore the previous settings on the same bulb when the session ends.
+
+`Mac/` contains SwiftUI views and Swift networking. `Mac/build.sh` compiles
+the shared Blood modules and `Mac/Core` exports into a static library and
+links them into the locally ad-hoc-signed app. The app does not invoke the CLI.
 
 ## Why move from Go to Blood?
 
-Lumen’s most common path is local, interactive control. We moved to
+GlowTime’s most common path is local, interactive control. We moved to
 [Blood](https://blood-lang.org/) to try its native compilation and built-in
 terminal ecosystem while improving that experience. The dashboard now uses
 Blood’s official `tui` package for animated meters, clickable controls,
@@ -19,13 +55,15 @@ showed its first frame **34% sooner** while using **59% less peak memory**.
 Local commands also used less CPU. Jev comment mode was slower in the local
 benchmark, and the new build targets Apple silicon macOS. Blood is still in
 pre-alpha, so `main` pins Blood 0.0.24 and the
-[`go` branch](https://github.com/lohitcode/lumen/tree/go) preserves the original
+[`go` branch](https://github.com/lohitcode/GlowTime/tree/go) preserves the original
 implementation.
 
 [Install](#install) · [Dashboard](#dashboard) · [Comment mode](#comment-mode) ·
 [Benchmark report](#go-vs-blood-benchmark)
 
 ## Install
+
+### Command line
 
 Use an Apple silicon Mac with macOS 15 or later, Xcode Command Line Tools,
 and [Blood 0.0.24](https://github.com/anomalyco/blood/releases/tag/v0.0.24).
@@ -34,17 +72,17 @@ records the dependency revisions.
 
 ```sh
 blood pkg fetch
-blood build -o ./lumen
+blood build -o ./glowtime
 mkdir -p ~/.local/bin
-install -m 755 ./lumen ~/.local/bin/lumen
+install -m 755 ./glowtime ~/.local/bin/glowtime
 ```
 
 Put `~/.local/bin` on your `PATH`. The installed executable runs on its own.
 
 ## Dashboard
 
-Run `lumen` to reconnect to your last light or discover bulbs on the network.
-Use `lumen --host 192.168.1.42` to select a specific address. Allow local
+Run `glowtime` to reconnect to your last light or discover bulbs on the network.
+Use `glowtime --host 192.168.1.42` to select a specific address. Allow local
 network access if macOS prompts you. WiZ local communication must be enabled.
 
 | Keys | Action |
@@ -67,38 +105,41 @@ Discovery and network timeouts can briefly pause input.
 ## Scripts
 
 ```sh
-lumen --brightness 70 --temp 3400
-lumen --host 192.168.1.42 --name "Study Lamp" --brightness 40
-lumen --driver wiz --host 192.168.1.42 --temp 4000
+glowtime --brightness 70 --temp 3400
+glowtime --host 192.168.1.42 --name "Study Lamp" --brightness 40
+glowtime --driver wiz --host 192.168.1.42 --temp 4000
 ```
 
 Exact settings turn the lamp on, read back the result and exit. Brightness
 is clamped to 1–100% and white temperature to 2700–6500 K. `--name` also
 attempts to update the device. The local alias survives firmware rejection.
-Lumen reads the existing `~/Library/Application Support/lumen/config.json`,
+GlowTime reads the existing `~/Library/Application Support/glowtime/config.json`,
 including older `last_light.name` entries. Aliases follow IP addresses.
 
 ## Comment mode
 
-Set `JEV_API_KEY` in the environment or in `~/.config/lumen/jev.env` with
+Set `JEV_API_KEY` in the environment or in `~/.config/glowtime/jev.env` with
 permissions `0600`. `TYPESAFE_API_KEY` is accepted as a fallback. Optional
 settings: `JEV_MODEL` (default `jev-1.14.0`) and `JEV_BASE_URL` (default
 `https://api.typesafe.ai/v1/systemone`). Use a trusted HTTPS endpoint;
 HTTP is allowed only for tests on `127.0.0.1`.
 
 ```sh
-lumen --comment
-lumen comment "I'm reading before bed"
-echo "I'm studying" | lumen comment --host 192.168.1.42
+glowtime --comment
+glowtime comment "I'm reading before bed"
+echo "I'm studying" | glowtime comment --host 192.168.1.42
 ```
 
 Jev receives your request, local clock context, current light settings and
-hardware ranges. Lumen asks for activity, power, brightness and warmth.
+hardware ranges. GlowTime asks for activity, power, brightness and warmth.
 It maps the two scores to device ranges locally and rejects invalid decisions.
 The terminal shows a result card; redirected stdout contains one summary line.
 Use exact flags and comment mode in separate commands.
 
 ## Go vs. Blood benchmark
+
+These are historical **CLI-only** results from before the GlowTime rename
+and the addition of the SwiftUI app. The dashboard below is the terminal UI.
 
 Measured on an **Apple M1 Pro with 16 GiB RAM, running macOS 27.3**. Both
 executables were native arm64 builds: Go 1.27.5 at `1555752` and Blood 0.0.24
@@ -130,11 +171,11 @@ The dashboard saved about **8.5 MiB** of peak memory. Exact controls saved
 mode took **8.09 ms longer** despite making one fewer WiZ request. The
 benchmark did not isolate the cause of that overhead.
 
-### Code maintained in Lumen
+### Code maintained in GlowTime
 
 The Go version has **2,022 production code lines** in this repository.
 The Blood version has **682** (528 Blood and 154 Objective-C), **66.3% fewer**.
-Both counts include the code Lumen developers write to call external libraries.
+Both counts include the code GlowTime developers write to call external libraries.
 The implementation behind each call contributes zero lines to either total.
 
 | Application area | Go | Blood build |
@@ -150,12 +191,12 @@ The implementation behind each call contributes zero lines to either total.
 For example, the Go dashboard calls `tea.NewProgram(…)`, `textinput.New()`,
 and `lipgloss.NewStyle()`. The Blood dashboard calls `tui.run(…)`,
 `terminal.WakeChannel.open()`, and `v.button("power", power, .Power)`.
-Only the lines containing those calls and their arguments in Lumen count.
+Only the lines containing those calls and their arguments in GlowTime count.
 
 **Counting method:** At the two commits above, count each nonblank production
 source line once, skipping lines that start with `//` after indentation.
 Exclude tests, manifests, lockfiles, documentation, and all dependency source.
-Include `mac.m` because Lumen maintains that bridge. The Go version handles
+Include `mac.m` because GlowTime maintains that bridge. The Go version handles
 platform work within its application packages and supports a driver registry;
 the Blood version targets WiZ on macOS. Formatting and scope differ, so these
 counts measure code maintained here, not developer effort or feature parity.
@@ -198,7 +239,7 @@ describe the build requirements and are separate from application code size.
   The results exclude physical bulb latency, cloud latency, and live TLS
   handshakes.
 
-These measurements compare two versions of Lumen. Differences in terminal
+These measurements compare two versions of GlowTime. Differences in terminal
 rendering, WiZ polling, HTTP transport, and compiler defaults are part of
 the result, so the figures are not a general benchmark of Go versus Blood.
 
@@ -213,8 +254,9 @@ addresses, local time and Foundation URLSession for system TLS.
 blood check
 blood lint
 blood test
-blood build -o ./lumen
+blood build -o ./glowtime
 python3 tests/smoke.py
+bash Mac/test.sh
 ```
 
 The smoke test uses a temporary home, a pseudo-terminal, a simulated bulb

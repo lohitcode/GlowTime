@@ -1,10 +1,10 @@
-namespace lumen
+namespace glowtime
 
 const HELP: str = """
-Usage: lumen [--host ADDRESS] [--driver wiz] [--name ALIAS]
-       lumen [--host ADDRESS] [--temp K] [--brightness PERCENT]
-       lumen comment [flags] [request]
-       lumen --comment [flags] [request]
+Usage: glowtime [--host ADDRESS] [--driver wiz] [--name ALIAS]
+       glowtime [--host ADDRESS] [--temp K] [--brightness PERCENT]
+       glowtime comment [flags] [request]
+       glowtime --comment [flags] [request]
 
 Without a command, open the interactive WiZ dashboard.
 Brightness: 1–100%. Temperature: 2700–6500 K. Exact settings turn on the lamp.
@@ -53,12 +53,12 @@ fn parse(args: Vec<str>) -> Args {
     if o.comment && (o.brightness != 0 || o.temp != 0) {
         o.error = "--comment cannot be combined with --temp or --brightness"
     }
-    if !o.comment && !o.request.is_empty() { o.error = "Use lumen comment for a lighting request" }
+    if !o.comment && !o.request.is_empty() { o.error = "Use glowtime comment for a lighting request" }
     move o
 }
 
 fn fail_cli(message: str) -> u8 needs { std.sys.Stdio } {
-    std.sys.Stdio.eprintln("lumen: $message")
+    std.sys.Stdio.eprintln("glowtime: $message")
     1
 }
 
@@ -109,11 +109,11 @@ pub fn main() -> u8 {
         if args.help { std.sys.Stdio.write_out("$HELP\n") ?? return 1; return 0 }
         if !args.error.is_empty() { return fail_cli(args.error) }
         let home = std.os.env("HOME") ?? return fail_cli("HOME is missing")
-        let dir = "$home/Library/Application Support/lumen"
+        let dir = "$home/Library/Application Support/glowtime"
         let cfg = settings(dir, std.sys.Fs.read_text("$dir/config.json") ?? "")
-        let file = if args.comment { std.sys.Fs.read_text("$home/.config/lumen/jev.env") ?? "" } else { "" }
+        let file = if args.comment { std.sys.Fs.read_text("$home/.config/glowtime/jev.env") ?? "" } else { "" }
         let key = if args.comment { setting(file, "JEV_API_KEY", setting(file, "TYPESAFE_API_KEY", "")) } else { "" }
-        if args.comment && key.is_empty() { return fail_cli("Set JEV_API_KEY in ~/.config/lumen/jev.env or export it") }
+        if args.comment && key.is_empty() { return fail_cli("Set JEV_API_KEY in ~/.config/glowtime/jev.env or export it") }
         let host = select_host(args.host, cfg)
         if host.is_empty() { return fail_cli("No light selected. Check your LAN or use --host.") }
         let .Some(lamp) = read_lamp(host) else { return fail_cli("No WiZ response from $host") }
@@ -135,7 +135,7 @@ pub fn main() -> u8 {
             if !save(cfg) { std.sys.Stdio.eprintln("Could not save last light") }
             let line = summary(name, lamp, d)
             if Mac.tty(1) != 0 {
-                std.sys.Stdio.write_out("\x1b[1;36m╭ LUMEN  ·  ${clean(d.activity)}\x1b[0m\n│ $line\n│ Previously ${lamp.brightness}%  ·  ${lamp.temp} K\n│ ${clean(request)}\n╰ ${clean(d.model)}  ·  ${d.confidence}\n") ?? return 1
+                std.sys.Stdio.write_out("\x1b[1m╭ GLOWTIME  ·  ${clean(d.activity)}\x1b[0m\n│ $line\n│ Previously ${lamp.brightness}%  ·  ${lamp.temp} K\n│ ${clean(request)}\n╰ ${clean(d.model)}  ·  ${d.confidence}\n") ?? return 1
             } else { std.sys.Stdio.write_out("$line\n") ?? return 1 }
             return 0
         }

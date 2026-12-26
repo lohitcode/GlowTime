@@ -1,10 +1,10 @@
 Package {
-    name: "lumen"
+    name: "glowtime"
     version: "0.2.0"
     toolchain: "0.0.24"
-    entry: "lumen.main"
+    entry: "glowtime.main"
     ffi: Ffi {
-        symbols: ["lumen_*", "isatty"]
+        symbols: ["glowtime_*", "isatty"]
         macos: Link {
             c_sources: ["mac.m"]
             c_flags: ["-fobjc-arc"]

@@ -87,16 +87,16 @@ def dashboard(cmd, env):
 with tempfile.TemporaryDirectory() as home, socketserver.UDPServer(("127.0.0.1", 38899), Bulb) as bulb, HTTPServer(("127.0.0.1", 0), Jev) as jev:
     for server in (bulb, jev):
         threading.Thread(target=server.serve_forever, daemon=True).start()
-    cmd = [os.getenv("LUMEN_BIN", "./lumen"), "--host", "127.0.0.1"]
+    cmd = [os.getenv("GLOWTIME_BIN", "./glowtime"), "--host", "127.0.0.1"]
     env = dict(HOME=home, PATH="/usr/bin:/bin", TERM="xterm-256color",
                JEV_BASE_URL=f"http://127.0.0.1:{jev.server_port}/")
-    credentials = Path(home, ".config/lumen/jev.env")
+    credentials = Path(home, ".config/glowtime/jev.env")
     credentials.parent.mkdir(parents=True)
     credentials.write_text("# test\nexport JEV_API_KEY='demo'\n")
     assert subprocess.check_output(cmd + ["--brightness", "150", "--temp", "3500"], env=env) == b"Desk: 3500 K, 100% brightness\n"
     assert calls[2:5] == ["registration", "setPilot", "setState"]
     assert subprocess.check_output(cmd + ["--comment"], input=b'read "now"\n', env=env) == b"Desk: 51% brightness, 3650 K\n"
-    config = Path(home, "Library/Application Support/lumen/config.json")
+    config = Path(home, "Library/Application Support/glowtime/config.json")
     assert json.loads(config.read_text())["last_light"]["address"] == "127.0.0.1"
     assert config.stat().st_mode & 0o077 == 0
     assert config.parent.stat().st_mode & 0o077 == 0
@@ -105,3 +105,5 @@ with tempfile.TemporaryDirectory() as home, socketserver.UDPServer(("127.0.0.1",
     assert json.loads(config.read_text())["names"]["wiz/127.0.0.1"] == "Study"
     dashboard(cmd, env)
     print("Loopback CLI, Jev, WiZ and dashboard passed")
+    if os.getenv("MAC_TEST_BIN"):
+        subprocess.run([os.environ["MAC_TEST_BIN"]], check=True, env={**env, "GLOWTIME_TEST": "1"})
