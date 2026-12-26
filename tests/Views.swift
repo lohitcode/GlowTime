@@ -12,15 +12,17 @@ struct Views {
         lights.status = "Connected"
         let clock = FocusClock(lights: lights)
         clock.set(5432)
-        for tab in 0...1 {
+        for tab in [0, 1, 0] {
             UserDefaults.standard.set(tab, forKey: "selectedTab")
             let view = NSHostingView(rootView: Panel(clock: clock))
-            view.frame = CGRect(x: 0, y: 0, width: 360, height: 398)
+            view.frame = CGRect(origin: .zero, size: view.fittingSize)
             view.layoutSubtreeIfNeeded()
             guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { fatalError() }
             view.cacheDisplay(in: view.bounds, to: image)
             let png = image.representation(using: .png, properties: [:])!
-            try png.write(to: URL(fileURLWithPath: ".build/tab\(tab).png"))
+            let name = lights.composing ? "composer" : "tab\(tab)"
+            try png.write(to: URL(fileURLWithPath: ".build/\(name).png"))
+            if tab == 1 { lights.composing = true }
         }
     }
 }

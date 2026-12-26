@@ -10,6 +10,4 @@
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>Find and control WiZ lights on your network.</string>
-<key>NSMicrophoneUsageDescription</key><string>Dictate a lighting request when you press the microphone.</string>
-<key>NSSpeechRecognitionUsageDescription</key><string>Turn your spoken lighting request into editable text.</string>
 </dict></plist>

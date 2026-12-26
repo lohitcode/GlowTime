@@ -1,68 +1,7 @@
 import SwiftUI
-import Speech
-import AVFoundation
-
-@MainActor
-final class Dictation: ObservableObject {
-    @Published var listening = false
-    private var engine: AVAudioEngine?
-    private var recognition: SFSpeechRecognitionTask?
-    private var generation = 0
-    func stop() {
-        generation += 1
-        engine?.stop()
-        engine?.inputNode.removeTap(onBus: 0)
-        engine = nil
-        recognition?.cancel()
-        recognition = nil
-        listening = false
-    }
-    func toggle(_ lights: Lights) {
-        if listening { stop(); return }
-        let id = generation
-        lights.notice = ""
-        listening = true
-        Task { [self] in
-            let permission = await withCheckedContinuation { continuation in
-                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
-            }
-            guard generation == id else { return }
-            guard permission == .authorized, await AVCaptureDevice.requestAccess(for: .audio),
-                  let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
-                lights.notice = "Check microphone and speech permissions."
-                stop()
-                return
-            }
-            guard generation == id else { return }
-            let audio = AVAudioEngine()
-            let input = audio.inputNode
-            let format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0 && format.channelCount > 0 else {
-                lights.notice = "No microphone available."
-                stop()
-                return
-            }
-            let request = SFSpeechAudioBufferRecognitionRequest()
-            request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-            request.shouldReportPartialResults = true
-            let prefix = lights.prompt.isEmpty ? "" : lights.prompt + " "
-            recognition = recognizer.recognitionTask(with: request) { [weak self] result, error in
-                Task { @MainActor in
-                    guard let self, self.generation == id else { return }
-                    if let result { lights.prompt = prefix + result.bestTranscription.formattedString }
-                    if error != nil || result?.isFinal == true { self.stop() }
-                }
-            }
-            engine = audio
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
-            do { try audio.start() } catch { lights.notice = "Microphone unavailable."; stop() }
-        }
-    }
-}
 
 struct LightPanel: View {
     @ObservedObject var lights: Lights
-    @StateObject private var audio = Dictation()
     @State private var address = ""
     @State private var enteringIP = false
     @FocusState private var focused: Bool
@@ -71,8 +10,8 @@ struct LightPanel: View {
     var body: some View {
         VStack(spacing: 16) {
             HStack(spacing: 10) {
-                Image(systemName: lights.online && lights.lamp.on ? "lightbulb.fill" : "lightbulb")
-                    .font(.title2).foregroundStyle(.primary)
+                Image(nsImage: lights.online && lights.lamp.on ? Bulb.filled : Bulb.outline)
+                    .resizable().frame(width: 23, height: 23)
                     .frame(width: 36, height: 36).background(.quaternary, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Menu {
@@ -113,7 +52,6 @@ struct LightPanel: View {
             if !lights.notice.isEmpty {
                 Text(lights.notice).font(.caption).foregroundStyle(.secondary).lineLimit(2).textSelection(.enabled)
             }
-            Spacer(minLength: 0)
         }
         .alert("WiZ address", isPresented: $enteringIP) {
             TextField("IP address or hostname", text: $address)
@@ -127,7 +65,6 @@ struct LightPanel: View {
                 do { try await Task.sleep(for: .seconds(2)) } catch { break }
             }
         }
-        .onDisappear { audio.stop() }
     }
 
     private func control(_ title: String, icon: String, range: ClosedRange<Double>, step: Double,
@@ -156,20 +93,17 @@ struct LightPanel: View {
         Group {
             if lights.composing {
                 HStack {
-                    Button { audio.stop(); lights.composing = false } label: { Image(systemName: "xmark") }
+                    Button { lights.composing = false } label: { Image(systemName: "xmark") }
+                        .help("Close input")
                     TextField("Describe your lighting", text: $lights.prompt)
-                        .textFieldStyle(.plain).focused($focused).onSubmit { submit() }
-                    Button { audio.toggle(lights) } label: {
-                        Image(systemName: audio.listening ? "stop.circle.fill" : "mic")
-                            .foregroundStyle(audio.listening ? Color.red : .primary)
-                    }.help(audio.listening ? "Stop dictation" : "Dictate")
+                        .textFieldStyle(.plain).focused($focused).onSubmit { lights.submit() }
                     if lights.asking { ProgressView().controlSize(.small) }
                     else {
-                        Button { submit() } label: {
+                        Button { lights.submit() } label: {
                             Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(.primary)
                         }.help("Send to Jev")
                     }
-                }.buttonStyle(.plain).padding(.horizontal, 12).frame(height: 48)
+                }.buttonStyle(.plain).padding(.horizontal, 12).frame(height: 44)
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 15))
                     .matchedGeometryEffect(id: "input", in: morph)
                     .onAppear { focused = true }
@@ -190,5 +124,4 @@ struct LightPanel: View {
             }
         }.animation(.snappy, value: lights.composing)
     }
-    private func submit() { audio.stop(); lights.submit() }
 }

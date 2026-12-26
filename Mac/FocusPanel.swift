@@ -121,7 +121,6 @@ struct FocusPanel: View {
                 Text(clockText(Int(timer.worked(on: clock.now, now: clock.now.milliseconds))))
                     .monospacedDigit().fontWeight(.semibold)
             }
-            Spacer(minLength: 0)
         }.padding(.top, 6).onAppear { clock.update(); editing = true }
     }
 }

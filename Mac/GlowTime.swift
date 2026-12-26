@@ -19,7 +19,7 @@ struct GlowTime: App {
                 Text("\(Image(systemName: clock.timer.started == nil ? "pause.circle" : "timer")) \(clockText(clock.left))")
                     .monospacedDigit()
             } else {
-                Image(systemName: "lightbulb").accessibilityLabel("GlowTime")
+                Image(nsImage: Bulb.filled).accessibilityLabel("GlowTime")
             }
         }.menuBarExtraStyle(.window)
     }
@@ -41,7 +41,7 @@ struct Panel: View {
                 }.buttonStyle(.plain).help(settings ? "Back" : "Settings")
             }
             if settings {
-                Preferences(clock: clock)
+                Preferences(clock: clock).frame(height: 330)
             } else {
                 Picker("View", selection: $tab) {
                     Label("Lights", systemImage: "lightbulb").tag(0)
@@ -52,7 +52,8 @@ struct Panel: View {
                     else { FocusPanel(clock: clock) }
                 }.transition(.opacity.combined(with: .offset(y: 4)))
             }
-        }.padding(19).frame(width: 360, height: 398, alignment: .top)
+        }.padding(.horizontal, 19).padding(.top, 17).padding(.bottom, 16)
+            .frame(width: 360).fixedSize(horizontal: false, vertical: true)
             .tint(Color(white: 0.40))
             .background(.regularMaterial).animation(.snappy, value: tab)
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in clock.update() }

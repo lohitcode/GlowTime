@@ -23,10 +23,9 @@ hold Command and drag the icon to reposition it. The last tab is remembered.
 
 - **Lights** — Choose a device, search the network, or enter a WiZ address.
   Toggle power, drag brightness and temperature sliders, or apply a preset.
-  Choose **Describe your lighting** to type or dictate. Review the text and
-  press Return or the arrow to submit it to Jev. Dictation requests microphone
-  and speech permissions and uses on-device recognition where supported;
-  otherwise Apple’s speech service may process audio.
+  Choose **Describe your lighting** to type or insert text from your preferred
+  dictation app. Press Return or the arrow to submit it to Jev. GlowTime
+  doesn't request microphone or speech recognition access.
 - **Focus** — Click hours, minutes, or seconds and type `HH:MM:SS`, or adjust
   with arrow keys or scrolling. The first duration is blank (`00:00:00`).
   Return starts work. Pause excludes time, and Stop or R saves elapsed work
