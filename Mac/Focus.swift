@@ -16,12 +16,23 @@ struct WorkTimer: Codable {
     var started: Int64?
     var accumulated: Int64 = 0
     var active = false
+    // Older saved sessions do not have this field.
+    private(set) var targetReached: Bool?
     var intervals: [IntervalRecord] = []
     var sessions: [Int64] = []
 
     var duration: Int64 { Int64(seconds) * 1000 }
     func left(_ now: Int64) -> Int64 {
         glow_remaining(duration, accumulated, started ?? 0, now)
+    }
+    func displaySeconds(_ now: Int64) -> Int {
+        let ms = left(now)
+        return Int(ms > 0 ? (ms + 999) / 1000 : ms / 1000)
+    }
+    mutating func reachTarget(_ now: Int64) -> Bool {
+        guard active, targetReached != true, left(now) <= 0 else { return false }
+        targetReached = true
+        return true
     }
     mutating func start(_ now: Int64) {
         guard started == nil, seconds > 0 else { return }
@@ -30,10 +41,9 @@ struct WorkTimer: Codable {
     }
     mutating func pause(_ now: Int64) {
         guard let start = started else { return }
-        let end = min(now, start + duration - accumulated)
-        if end > start {
-            intervals.append(.init(start: start, end: end))
-            accumulated += end - start
+        if now > start {
+            intervals.append(.init(start: start, end: now))
+            accumulated += now - start
         }
         started = nil
     }
@@ -41,6 +51,7 @@ struct WorkTimer: Codable {
         pause(now)
         if accumulated > 0, let last = intervals.last { sessions.append(last.end) }
         active = false
+        targetReached = nil
         accumulated = 0
     }
     func worked(on date: Date, now: Int64, calendar: Calendar = .current) -> Int64 {
@@ -52,13 +63,14 @@ struct WorkTimer: Codable {
     }
     private func worked(from lo: Int64, until hi: Int64) -> Int64 {
         var total = intervals.reduce(Int64(0)) { $0 + glow_overlap($1.start, $1.end, lo, hi) }
-        if let started { total += glow_overlap(started, started + duration - accumulated, lo, hi) }
+        if let started { total += glow_overlap(started, hi, lo, hi) }
         return total / 1000
     }
 }
 
 func clockText(_ seconds: Int) -> String {
-    String(format: "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    let value = abs(seconds)
+    return (seconds < 0 ? "−" : "") + String(format: "%02d:%02d:%02d", value / 3600, value / 60 % 60, value % 60)
 }
 
 // One short synthesized strike with decaying partials. No audio files or network.
@@ -109,7 +121,6 @@ final class Chime {
 final class FocusClock: ObservableObject {
     @Published private(set) var timer: WorkTimer
     @Published var now = Date()
-    @Published var finished = false
     let lights: Lights
     private var tick: Timer?
     private let defaults = UserDefaults.standard
@@ -119,48 +130,43 @@ final class FocusClock: ObservableObject {
         timer = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(WorkTimer.self, from: $0) } ?? WorkTimer()
         if timer.started != nil { update(); schedule() }
     }
-    var left: Int { Int((timer.left(now.milliseconds) + 999) / 1000) }
+    var left: Int { timer.displaySeconds(now.milliseconds) }
     func set(_ value: Int) {
         guard !timer.active else { return }
-        finished = false
         timer.seconds = max(0, min(359999, value))
         save()
     }
     func toggle() {
-        let wasActive = timer.active
         update()
-        if wasActive && !timer.active { return }
         guard timer.seconds > 0 else { return }
         if timer.started != nil {
             timer.pause(now.milliseconds)
         } else {
             if !timer.active { lights.focusStarted() }
-            finished = false
             timer.start(now.milliseconds)
         }
         schedule()
         save()
     }
-    func stop(completed: Bool = false) {
+    func stop() {
         guard timer.active else { return }
-        now = Date()
+        update()
         timer.stop(now.milliseconds)
-        finished = completed
         schedule()
         save()
         lights.focusStopped()
-        guard completed else { return }
-        if defaults.bool(forKey: "sound") { Chime.shared.play() }
-        if defaults.bool(forKey: "notify") {
-            let content = UNMutableNotificationContent()
-            content.title = "Focus complete"
-            content.body = "\(clockText(timer.seconds)) of work recorded."
-            UNUserNotificationCenter.current().add(.init(identifier: UUID().uuidString, content: content, trigger: nil))
-        }
     }
     func update() {
         now = Date()
-        if timer.started != nil && left == 0 { stop(completed: true) }
+        guard timer.started != nil, timer.targetReached != true, timer.reachTarget(now.milliseconds) else { return }
+        save()
+        if defaults.bool(forKey: "sound") { Chime.shared.play() }
+        if defaults.bool(forKey: "notify") {
+            let content = UNMutableNotificationContent()
+            content.title = "Focus target reached"
+            content.body = "\(clockText(timer.seconds)) complete. Overtime is still being tracked."
+            UNUserNotificationCenter.current().add(.init(identifier: UUID().uuidString, content: content, trigger: nil))
+        }
     }
     private func save() { defaults.set(try? JSONEncoder().encode(timer), forKey: key) }
     private func schedule() {

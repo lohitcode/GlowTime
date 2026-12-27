@@ -30,9 +30,11 @@ hold Command and drag the icon to reposition it. The last tab is remembered.
   with arrow keys or scrolling. The first duration is blank (`00:00:00`).
   Return starts work. Pause excludes time, and Stop or R saves elapsed work
   and resets to the last duration. The countdown continues across tab changes,
-  closing the panel, sleep, and relaunch. After quitting, any expiry is handled
-  on relaunch. The Focus total shows the last 24 hours of work, including
-  active time and excluding pauses. It rolls forward across midnight.
+  closing the panel, sleep, and relaunch. At zero, the enabled chime and
+  notification fire once, then the timer counts into negative time until
+  you stop or reset it. A 25-minute target followed by 7 minutes of overtime
+  records 32 minutes of work. The rolling 24-hour total includes overtime
+  and excludes pauses. Pause before stepping away or putting your Mac to sleep.
 - **Settings** — Review seven days of focus history, preview a chime, adjust
   volume, and optionally enable notifications, login launch, or focus lighting.
   Focus lighting needs a connected bulb. It sets 85% at 5000 K and attempts

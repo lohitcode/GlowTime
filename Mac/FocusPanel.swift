@@ -29,9 +29,17 @@ struct FocusPanel: View {
     private var running: Bool { timer.started != nil }
     private var fraction: Double {
         guard timer.active else { return 0 }
-        return 1 - Double(clock.left) / Double(max(timer.seconds, 1))
+        return 1 - Double(max(clock.left, 0)) / Double(max(timer.seconds, 1))
     }
-    private func part(_ index: Int) -> Int { clock.left / factors[index] % (index == 0 ? 100 : 60) }
+    private func part(_ index: Int) -> Int {
+        let value = abs(clock.left) / factors[index]
+        return index == 0 ? value : value % 60
+    }
+    private var status: String {
+        if !timer.active { return "Set your focus time" }
+        if timer.targetReached == true { return running ? "Overtime" : "Overtime · Paused" }
+        return running ? "Focusing" : "Paused"
+    }
     private func setPart(_ index: Int, _ value: Int) {
         let bounded = min(index == 0 ? 99 : 59, max(0, value))
         clock.set(timer.seconds + (bounded - part(index)) * factors[index])
@@ -70,17 +78,18 @@ struct FocusPanel: View {
     private func reset() { pending = nil; clock.stop(); select(0) }
     var body: some View {
         VStack(spacing: 20) {
-            Text(timer.active ? (running ? "Focusing" : "Paused") : clock.finished ? "Focus complete" : "Set your focus time")
+            Text(status)
                 .foregroundStyle(.secondary).font(.headline)
             HStack(spacing: 5) {
                 ForEach(0..<3, id: \.self) { index in
                     if index > 0 { Text(":").font(.system(size: 37, weight: .light)).padding(.bottom, 21).foregroundStyle(.tertiary) }
                     VStack(spacing: 4) {
-                        Text(String(format: "%02d", part(index)))
+                        Text((index == 0 && clock.left < 0 ? "−" : "") + String(format: "%02d", part(index)))
                             .font(.system(size: 44, weight: .medium, design: .rounded)).monospacedDigit()
-                            .contentTransition(.numericText(countsDown: true))
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                            .contentTransition(.numericText(countsDown: clock.left >= 0))
                             .animation(.snappy(duration: 0.25), value: part(index))
-                            .frame(width: 76, height: 65)
+                            .frame(width: index == 0 && clock.left < 0 ? 96 : 76, height: 65)
                             .background(.primary.opacity(!timer.active && field == index && editing ? 0.15 : 0.045),
                                         in: RoundedRectangle(cornerRadius: 15))
                             .overlay {

@@ -4,7 +4,7 @@ namespace glowtime
 @export("glow_remaining")
 pub fn remaining(duration: i64, worked: i64, started: i64, now: i64) -> i64 {
     let active = if started > 0 && now > started { now - started } else { 0 }
-    std.num.clamp(duration - worked - active, 0, duration)
+    duration - worked - active
 }
 
 @export("glow_overlap")
